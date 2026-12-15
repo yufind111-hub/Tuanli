@@ -1,0 +1,73 @@
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.IO;
+using Tuanli;
+
+internal class WindowTests {
+    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr handle,int msg,IntPtr wParam,IntPtr lParam);
+    static void Check(bool ok,string test){
+        if(!ok)throw new InvalidOperationException(test);
+        Console.WriteLine("OK: "+test);
+    }
+    static T Field<T>(object obj,string name){
+        return (T)obj.GetType().GetField(name,BindingFlags.NonPublic|BindingFlags.Instance).GetValue(obj);
+    }
+    [STAThread] static int Main(){
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
+        try{
+            string dir=Path.GetFullPath("build/window-profile");
+            var cfg=new Settings(dir);
+            cfg.Save(new Point(28,60));
+            using(var restore=new EventWaitHandle(false,EventResetMode.AutoReset))
+            using(var pet=new Pet(restore,cfg)){
+                pet.Show();
+                Application.DoEvents();
+                var brain=Field<Brain>(pet,"brain");
+                Check(Field<int>(pet,"failures")==0 && pet.Visible,"transparent window");
+                Check(Field<bool>(pet,"registered"),"keyboard activity registration");
+                Action<int,int,int> mouse=(msg,x,y)=>{
+                    int a=x*pet.ClientSize.Width/440,b=y*pet.ClientSize.Height/374;
+                    SendMessage(pet.Handle,msg,new IntPtr(msg==513?1:0),new IntPtr(a+(b<<16)));
+                };
+                mouse(512,180,119);mouse(512,229,119);
+                Check(brain.State==Mood.Pet,"stroke");
+                foreach(var m in new[]{Mood.Poke,Mood.Sad,Mood.Angry}){
+                    mouse(513,209,156);mouse(514,209,156);
+                    Check(brain.State==m,"poke: "+m);
+                }
+                var prev=pet.Location;
+                mouse(513,211,151);mouse(512,281,216);
+                Check(brain.State==Mood.Drag&&prev!=pet.Location,"drag and move");
+                mouse(514,211,151);Check(brain.State==Mood.Idle,"drag release");
+                mouse(516,185,120);mouse(517,185,120);
+                var panel=Field<PetPanel>(pet,"panel");
+                Check(panel!=null&&panel.Visible,"context panel");
+                ((Button)panel.Controls[0]).PerformClick();
+                Check(brain.State==Mood.Feed && panel.IsDisposed,"feed");
+                pet.Command("nap",1);brain.Tick(2.3);
+                Check(brain.State==Mood.Sleep,"sleep");
+                pet.Command("nap",0);Check(brain.State==Mood.Wake,"wake");
+                int w=pet.Width;
+                pet.Command("scale",150);
+                Check(pet.Width>w&&Field<int>(pet,"failures")==0,"resize");
+                pet.Command("visible",0);
+                Check(!pet.Visible&&!Field<bool>(pet,"registered"),"hide and release input");
+                restore.Set();
+                for(int i=0;i<30&&!pet.Visible;i++){Thread.Sleep(20);Application.DoEvents();}
+                Check(pet.Visible&&Field<bool>(pet,"registered"),"restore through event");
+                pet.Command("sync",0);pet.Command("top",0);pet.Command("minutes",10);
+                var saved=new Settings(dir);saved.Read();
+                Check(!saved.Sync&&!saved.Top&&saved.Minutes==10&&saved.Scale==150&&saved.Position==pet.Location,"round trip settings");
+                pet.Command("quit",1);
+                Check(pet.IsDisposed,"clean shutdown");
+            }
+            return 0;
+        }catch(Exception e){Console.Error.WriteLine(e);return 1;}
+    }
+}
