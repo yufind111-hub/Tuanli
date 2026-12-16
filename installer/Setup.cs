@@ -16,14 +16,14 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("团栗安装程序")]
 [assembly: AssemblyProduct("团栗")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyFileVersion("2.0.0.0")]
 
 namespace TuanliInstaller
 {
     internal static class Setup
     {
-        internal const string Version = "1.0.0";
+        internal const string Version = "2.0.0";
         const string Registration = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Tuanli";
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         const string Owner = "Tuanli.DesktopPet.1";
@@ -301,7 +301,7 @@ namespace TuanliInstaller
                 link.SetPath(target);
                 link.SetWorkingDirectory(directory);
                 link.SetIconLocation(target, 0);
-                link.SetDescription("团栗 · 桌面猫咪");
+                link.SetDescription("团栗 · 互动桌宠");
                 ((IPersistFile)link).Save(path, true);
             } finally { Marshal.FinalReleaseComObject(link); }
         }
@@ -407,7 +407,7 @@ namespace TuanliInstaller
             Star(g, Orange, 32, 36, 8);
             Star(g, Teal, 130, 104, 7);
             Star(g, Orange, 141, 95, 4);
-            DrawText(g, "桌面猫咪    /    v" + Setup.Version, Teal, 12, true, new RectangleF(157, 25, 310, 23));
+            DrawText(g, "互动桌宠    /    v" + Setup.Version, Teal, 12, true, new RectangleF(157, 25, 310, 23));
             DrawText(g, removing ? "和团栗说再见？" : updating ? "更新团栗" : "领团栗回家", Ink, 28, true,
                 new RectangleF(154, 45, 315, 48));
             DrawText(g, removing ? "将移除程序和快捷方式，保留你的设置。" :
