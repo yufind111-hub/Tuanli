@@ -15,8 +15,8 @@ try {
         & $path @args
         if ($LASTEXITCODE -ne 0) {throw "Check failed: $path"}
     }
-    $core = @('src\Brain.cs','src\Sounds.cs')
-    $art = $core + @('src\Paint.cs','src\Face.cs','src\Desk.cs','src\Scene.cs')
+    $core = @('src\Brain.cs','src\Motion.cs','src\Sounds.cs')
+    $art = $core + @('src\Paint.cs','src\Face.cs','src\Desk.cs','src\Scene.cs','src\Details.cs','src\Friends.cs','src\World.cs')
     Invoke-TuanliCompiler /out:build\IconBuilder.exe @art tests\Icon.cs
     Invoke-TuanliCheck '.\build\IconBuilder.exe' 'build\Tuanli.ico'
     $app = @('/win32manifest:src\app.manifest','/win32icon:build\Tuanli.ico','/resource:build\Tuanli.ico,Tuanli.ico','src\*.cs')
@@ -27,10 +27,12 @@ try {
     if ($Test) {
         Invoke-TuanliCompiler /out:build\BrainTests.exe @core tests\BrainTests.cs
         Invoke-TuanliCheck '.\build\BrainTests.exe'
-        Invoke-TuanliCompiler /out:build\PanelTests.exe src\Panel.cs src\Native.cs tests\PanelTests.cs
+        Invoke-TuanliCompiler /out:build\PanelTests.exe @art src\Panel.cs src\Native.cs tests\PanelTests.cs
         Invoke-TuanliCheck '.\build\PanelTests.exe'
         Invoke-TuanliCompiler /out:build\WindowTests.exe /main:WindowTests @app tests\WindowTests.cs
         Invoke-TuanliCheck '.\build\WindowTests.exe'
+        Invoke-TuanliCompiler /out:build\ProductTests.exe /main:ProductTests @app tests\ProductTests.cs
+        Invoke-TuanliCheck '.\build\ProductTests.exe'
         Invoke-TuanliCompiler /out:build\Frames.exe @art tests\Frames.cs
         Invoke-TuanliCheck '.\build\Frames.exe'
     }
