@@ -1,4 +1,4 @@
-// Compile with src/Brain.cs and src/Sounds.cs. Runs without touching the desktop or audio device.
+// Compile with Brain.cs, Motion.cs and Sounds.cs. No desktop or audio device needed.
 using System;
 using System.Collections.Generic;
 using Tuanli;
@@ -133,6 +133,9 @@ internal static class BrainTests
             }
             b.Tick(.75);
             Require(b.LeftTap + b.RightTap + b.MousePress + b.MouseReach == 0, "release");
+            for(int j=0;j<24;j++){b.Key();b.Tick(.08);}
+            Require(b.Hurry>.95,"typing burst");
+            b.Tick(2);Require(b.Hurry==0,"rest after burst");
         }
     }
 
@@ -153,13 +156,14 @@ internal static class BrainTests
             }
             Require(!observed.Contains(Mood.Sleep), "disable automatic sleep");
             Require(blinked && observed.Contains(Mood.Look) && observed.Contains(Mood.Lick)
-                && observed.Contains(Mood.Yawn), "varied idle routine");
+                && observed.Contains(Mood.Yawn)&& observed.Contains(Mood.Stretch), "varied idle routine");
         }
     }
 
     static void CheckAudio()
     {
-        foreach (Mood cue in new[] { Mood.Pet, Mood.Sad, Mood.Poke, Mood.Happy, Mood.Angry, Mood.Wake, Mood.Feed })
+        foreach (Mood cue in new[] { Mood.Pet, Mood.Sad, Mood.Poke, Mood.Happy, Mood.Angry, Mood.Wake, Mood.Feed,
+                Mood.Dress,Mood.Five,Mood.Tail,Mood.Drop,Mood.Play,Mood.Bounce })
         {
             byte[] wav = Sounds.Synthesize(cue);
             Require(BitConverter.ToInt32(wav, 4) == wav.Length - 8 && BitConverter.ToInt32(wav, 40) == wav.Length - 44,
@@ -169,9 +173,49 @@ internal static class BrainTests
             for (int i = 44; i < wav.Length; i += 2)
                 peak = Math.Max(peak, Math.Abs((int)BitConverter.ToInt16(wav, i)));
             Require(peak > 1000 && peak < 20000, "audio headroom for " + cue);
+            var soft=Sounds.Synthesize(cue,20);
+            int softPeak=0;
+            for(int i=44;i<soft.Length;i+=2)
+                softPeak=Math.Max(softPeak, Math.Abs((int)BitConverter.ToInt16(soft,i)));
+            Require(Math.Abs(peak-softPeak*5)<6,"volume scaling");
             Require(BitConverter.ToInt16(wav, 44) == 0 && BitConverter.ToInt16(wav, wav.Length - 2) == 0,
                 "fade endpoints");
         }
+    }
+
+    static void Motion(){
+        foreach(double dt in new[]{.008,.016,.031,.05,.09}){
+            using(var b=new Brain(new Random(30))){
+                b.Play(true);
+                int strikes=0;
+                bool preparing=false,bounced=false;
+                for(int i=0;i<14/dt;i++){
+                    b.Tick(dt);
+                    if(b.Contact==0)strikes++;
+                    if(b.Approach>0)preparing=true;
+                    if(b.Impact==0)bounced=true;
+                    Require(b.BallX>=33 && b.BallX<=407 && b.BallY>=33 && b.BallY<=324,"ball physics bounds");
+                }
+                Require(strikes==5&&preparing&&bounced,"bat and bounce "+dt+" hits "+strikes);
+                b.GrabBall(b.BallX,b.BallY);
+                b.MoveBall(-300,2000);
+                b.Tick(4);
+                Require(b.Holding&&b.BallX==33&&b.BallY==324,"hold out of frame");
+                b.MoveBall(210,170);b.Tick(dt);b.Toss();b.Tick(dt);
+                Require(!b.Holding&&b.BallX>210&&b.BallY<170,"release inertia");
+                b.Tick(16.1);
+                Require(!b.Playing,"timeout");
+                b.Drag(true);
+                for(int i=0;i<.3/dt;i++){b.DragDelta(800*dt,300*dt);b.Tick(dt);}
+                Require(b.Swing<-5&&b.Lift<-3,"inertial tilt");
+                b.Drag(false);
+                for(int i=0;i<1.8/dt;i++)b.Tick(dt);
+                Require(Math.Abs(b.Swing)<.01&&Math.Abs(b.Lift)<.01,"settling");
+                b.Stroke(60,295);b.Tick(.2);Require(b.Caress>.68,"lean right");
+                b.Stroke(60,135);b.Tick(.2);Require(b.Caress<-.64,"lean left");
+            }
+        }
+        Console.WriteLine("Physics passed at five time steps.");
     }
 
     static void Main()
@@ -181,6 +225,7 @@ internal static class BrainTests
         Paws();
         Idle();
         CheckAudio();
+        Motion();
         Console.WriteLine("Tuanli: gestures, sleep, paws, idle actions and audio synthesis passed.");
     }
 }

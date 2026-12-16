@@ -18,16 +18,26 @@ namespace Tuanli
             using(var g=Graphics.FromImage(bmp))
             using(var output=File.Create("build/preview.rgb")){
                 var data=new byte[w*h*3];
-                for(int i=0;i<288;i++){
-                    if(i>4&&i<30&&i%4==0)b.Key();
-                    if(i>=30&&i<43)b.Mouse(i==35);
-                    if(i==51)b.Stroke(60);
-                    if(i==96||i==107||i==121)b.Poke();
-                    if(i==150)b.Feed();
-                    if(i==216)b.Nap();
-                    if(i==269)b.Wake();
-                    b.Tick(.05);
-                    float look=i>=23&&i<52?(float)Math.Sin((i-23)*Math.PI/29):0;
+                b.Theme=1;
+                for(int i=0;i<450;i++){
+                    if(i>5&&i<42&&i%2==0)b.Key();
+                    if(i==49)b.Dress(5);
+                    if(i==52)b.HighFive(-1);
+                    if(i==81)b.Choose(2);
+                    if(i==83){b.Dress(7);b.Weather=2;}
+                    if(i==89)b.Play(true);
+                    if(i==146)b.GrabBall(b.BallX,b.BallY);
+                    if(i>=146&&i<164)b.MoveBall(319-7*(i-146),180-7*(i-146));
+                    if(i==164)b.Toss();
+                    if(i==194)b.TugTail();
+                    if(i==233)b.Choose(1);
+                    if(i==235){b.Dress(6);b.Weather=0;}
+                    if(i>=236&&i<264)b.Stroke(20,210+75*Math.Sin((i-236)*.25));
+                    if(i>=297&&i<335)b.Stride=1;else b.Stride=0;
+                    if(i==335)b.Feed();
+                    if(i==402)b.Nap();
+                    b.Tick(.04);
+                    float look=0;
                     g.Clear(Color.FromArgb(255,246,227));
                     cat.Frame(g,w,h,b,look,look*.68f);
                     var pixels=bmp.LockBits(new Rectangle(0,0,w,h),ImageLockMode.ReadOnly,PixelFormat.Format24bppRgb);
@@ -39,7 +49,7 @@ namespace Tuanli
                     output.Write(data,0,data.Length);
                 }
             }
-            Console.WriteLine("288 frames. Cropped border pixels: "+edge);
+            Console.WriteLine("450 frames. Cropped border pixels: "+edge);
             return edge==0?0:1;
         }
     }
