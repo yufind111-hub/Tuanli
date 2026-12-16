@@ -6,10 +6,10 @@ using System.Threading;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("团栗")]
-[assembly: AssemblyDescription("团栗 · 橘白猫桌宠")]
+[assembly: AssemblyDescription("团栗 · 互动桌宠")]
 [assembly: AssemblyProduct("团栗")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyFileVersion("2.0.0.0")]
 namespace Tuanli
 {
     internal static class Program
@@ -31,7 +31,7 @@ namespace Tuanli
         }
     }
 
-    internal sealed class Pet : Form
+    internal sealed partial class Pet : Form
     {
         readonly Settings config;
         readonly Brain brain=new Brain();
@@ -44,11 +44,15 @@ namespace Tuanli
         Surface surface;
         PetPanel panel;
         bool ready,registered,held,dragging,hasStroke,paused,displayChanged,ending;
-        Point anchor,start,lastStroke,previous;
+        Point anchor,start,lastStroke,previous,downPoint,dragPoint;
         MouseButtons previousButtons;
         float gazeX,gazeY;
         double last,renderAt,activeUntil,lastKey=-1;
         int failures;
+        bool fastClock;
+        void FastClock(bool active){
+            if(active!=fastClock)fastClock=Native.FrameClock(active);
+        }
 
         protected override CreateParams CreateParams {
             get{
@@ -72,8 +76,12 @@ namespace Tuanli
             tray.Icon=badge;tray.Text="团栗 · 右键打开面板";
             tray.MouseClick+=(s,e)=>{if(e.Button==MouseButtons.Left&&!Visible)Reveal();else OpenPanel(Cursor.Position);};
             try{config.Read();}catch(Exception e){Notice("无法读取偏好，将使用默认值。"+e.Message);}
+            config.LoadLife();
+            brain.Picture=Book.Pictures[Book.Selected];brain.Hour=DateTime.Now.Hour;brain.Weather=Book.Weather;
+            brain.Interacted=Reward;
             brain.SleepAfter=config.Minutes*60;brain.Sound=config.Sound;TopMost=config.Top;
-            timer.Interval=16;
+            brain.Theme=config.Theme;brain.Volume=config.Volume;brain.Friend=config.Friend;
+            timer.Interval=8;
             timer.Tick+=Next;
             LayoutPet(!config.Position.HasValue,config.Position??Point.Empty,false);
         }
@@ -82,11 +90,12 @@ namespace Tuanli
             tray.Visible=true;ready=true;
             previous=Cursor.Position; previousButtons=MouseButtons;
             clock.Start();ApplySync();DrawFrame();timer.Start();
+            BeginWorld();
         }
         protected override void OnShown(EventArgs e){base.OnShown(e);ApplySync();}
         void Notice(string text){if(tray.Visible)tray.ShowBalloonTip(3500,"团栗",text,ToolTipIcon.Info);}
         void Persist(){
-            try{config.Save(Location);} catch(Exception ex){Notice("没能保存设置。"+ex.Message);}
+            try{config.Save(Book.Roam&&config.Position.HasValue?config.Position.Value:Location);} catch(Exception ex){Notice("没能保存设置。"+ex.Message);}
         }
         static int Bound(int x,int a,int b){return Math.Min(Math.Max(a,b),Math.Max(x,a));}
         static Point InArea(Rectangle area, Point p,Size sz){
@@ -117,13 +126,14 @@ namespace Tuanli
         protected override void WndProc(ref Message msg){
             if(msg.Msg==0x00FF && registered && config.Sync && Visible && !paused && brain.Time-lastKey>=.045 && Native.KeyboardActivity(msg.LParam)){
                 lastKey=brain.Time;
-                brain.Key();Active();
+                brain.Key();Active();lastInput=brain.Time;
+                if(walking&&config.Position.HasValue&&!held)LayoutPet(false,config.Position.Value,false);
             }
             if(msg.Msg==0x007E || msg.Msg==0x02E0)displayChanged=true;
             if(msg.Msg==0x0021){msg.Result=new IntPtr(3);return;}
             base.WndProc(ref msg);
         }
-        void Active(){activeUntil=brain.Time+.66;renderAt=0;}
+        void Active(){if(brain.Time>=activeUntil)renderAt=0;activeUntil=brain.Time+.66;}
         void Next(object sender,EventArgs e){
             if(restore.WaitOne(0)){Reveal();if(!config.Top)BringToFront();Active();}
             if(!Visible)return;
@@ -143,7 +153,8 @@ namespace Tuanli
             float targetY=listen?Math.Max(-1f,Math.Min(1f,(pos.Y-Center.Y)/(Height*1.4f))):0;
             float k=(float)(1-Math.Exp(-dt*10));
             gazeX+=(targetX-gazeX)*k;gazeY+=(targetY-gazeY)*k;
-            if(held||brain.Time>=renderAt||brain.Blink>0)DrawFrame();
+            WorldTick(Math.Min(dt,.1),listen&&(click||moved));
+            if(held||brain.Time+.002>=renderAt||brain.Blink>0)DrawFrame();
         }
         void DrawFrame(){
             if(!IsHandleCreated||ClientSize.Width<=0||ClientSize.Height<=0||ending)return;
@@ -155,23 +166,33 @@ namespace Tuanli
             art.Frame(surface.Canvas,surface.Size.Width,surface.Size.Height,brain,gazeX,gazeY);
             if(surface.Present(Handle,Location))failures=0;
             else if(++failures==3)Notice("暂时无法更新透明窗口，请检查显示设置。");
-            renderAt=brain.Time+(brain.State==Mood.Sleep?.09:brain.State==Mood.Idle&&brain.Time>activeUntil?.055:.018);
+            double interval=brain.State==Mood.Sleep?.083:brain.Stride==0&&brain.State==Mood.Idle&&brain.Time>activeUntil?.055:1.0/60;
+            FastClock(interval<.03&&Visible);
+            renderAt=renderAt>0&&renderAt<=brain.Time+.002?Math.Max(brain.Time,renderAt+interval):brain.Time+interval;
         }
         protected override void OnMouseDown(MouseEventArgs e){
             base.OnMouseDown(e);
             if(e.Button!=MouseButtons.Left)return;
-            anchor=PointToScreen(e.Location); start=Location;
+            anchor=dragPoint=PointToScreen(e.Location); start=Location;
+            downPoint=new Point(e.X*440/ClientSize.Width,e.Y*374/ClientSize.Height);
+            brain.GrabBall(downPoint.X,downPoint.Y);
             held=true;Capture=true;hasStroke=false;
         }
         protected override void OnMouseMove(MouseEventArgs e){
             base.OnMouseMove(e);
             Point pos=PointToScreen(e.Location);
             if(held){
+                if(brain.Holding){
+                    brain.MoveBall(e.X*440.0/ClientSize.Width,e.Y*374.0/ClientSize.Height);
+                    Active();return;
+                }
                 int x=pos.X-anchor.X,y=pos.Y-anchor.Y;
                 if(!dragging&&Math.Abs(x)+Math.Abs(y)>SystemInformation.DragSize.Width){
                     dragging=true;brain.Drag(true);
                 }
                 if(dragging){
+                    brain.DragDelta((pos.X-dragPoint.X)*440.0/Width,(pos.Y-dragPoint.Y)*374.0/Height);
+                    dragPoint=pos;
                     Location=InArea(Screen.FromPoint(pos).WorkingArea,new Point(start.X+x,start.Y+y),Size);
                     Active();
                 }
@@ -182,7 +203,7 @@ namespace Tuanli
             bool head=px*px/(119*119)+py*py/(102*102)<1;
             if(head&&hasStroke&&!paused){
                 float dx=(pos.X-lastStroke.X)*scale,dy=(pos.Y-lastStroke.Y)*scale;
-                if(dx*dx+dy*dy<3600)brain.Stroke(Math.Sqrt(dx*dx+dy*dy));
+                if(dx*dx+dy*dy<3600)brain.Stroke(Math.Sqrt(dx*dx+dy*dy),px+211);
                 Active();
             }
             lastStroke=pos;hasStroke=head;
@@ -191,10 +212,17 @@ namespace Tuanli
         void ReleasePet(bool poke){
             if(!held)return;
             held=false; Capture=false;
-            if(dragging){
+            if(brain.Holding)brain.Toss();
+            else if(dragging){
                 dragging=false;brain.Drag(false);
-                LayoutPet(false,Center,true);Persist();
-            }else if(poke)brain.Poke();
+                LayoutPet(false,Center,true);config.Position=Location;Persist();
+            }else if(poke){
+                int x=downPoint.X,y=downPoint.Y;
+                bool wing=brain.Friend==Companion.Bee&&(x<95||x>327)&&y>=114&&y<270;
+                if(wing||(x<80&&y>153&&y<278))brain.TugTail();
+                else if(y>=247&&y<302&&(Math.Abs(x-136)<36||Math.Abs(x-266)<36))brain.HighFive(x<200?-1:1);
+                else brain.Poke();
+            }
             Active();
         }
         protected override void OnMouseUp(MouseEventArgs e){
@@ -210,7 +238,7 @@ namespace Tuanli
             if(!Visible){
                 last=clock.Elapsed.TotalSeconds;
                 previous=Cursor.Position;previousButtons=MouseButtons;
-                Show();timer.Interval=16;ApplySync();DrawFrame();
+                Show();timer.Interval=8;ApplySync();DrawFrame();Gather();
             }
         }
         void OpenPanel(Point p){
@@ -218,9 +246,10 @@ namespace Tuanli
             bool auto=false;
             try{auto=Settings.Starts;}catch(Exception ex){Notice(ex.Message);}
             var state=new PanelState{Visible=Visible,Sleeping=brain.Sleeping,Sync=config.Sync,Sound=config.Sound,
-                Top=config.Top,AutoStart=auto,Scale=config.Scale,SleepMinutes=config.Minutes};
+                Top=config.Top,AutoStart=auto,Scale=config.Scale,SleepMinutes=config.Minutes,
+                Playing=brain.Playing,Volume=config.Volume,Theme=config.Theme,Friend=config.Friend,Picture=brain.Picture,Dark=Book.Dark};
             paused=true;ApplySync();
-            panel=new PetPanel(state,badge,Command);
+            panel=new PetPanel(state,Command);
             panel.FormClosed+=delegate {
                 paused=false;
                 if(!ending){previous=Cursor.Position;previousButtons=MouseButtons;ApplySync();}
@@ -229,17 +258,25 @@ namespace Tuanli
         }
         internal void Command(string action,int value){
             if(action=="quit"){Close();return;}
-            if(action=="feed"||action=="home"||action=="nap")Reveal();
+            if(StudioAction(action,value))return;
+            if(action=="feed"||action=="home"||action=="nap"||action=="play")Reveal();
             switch(action){
                 case "feed":brain.Feed();break;
+                case "play":brain.Play(value==1);break;
+                case "theme":if(Book.Has(value)){brain.Dress(value);Book.Outfit=config.Theme=brain.Theme;Book.Dirty=true;Persist();}break;
+                case "friend":if(value>=0&&value<Book.Count){
+                    brain.Choose(value);config.Friend=brain.Friend;Book.Selected=value;brain.Picture=Book.Pictures[value];
+                    Book.Dirty=true;Persist();Gather();
+                }break;
+                case "volume":brain.Volume=config.Volume=value;brain.Sound=config.Sound=true;Persist();break;
                 case "nap":if(value==1)brain.Nap();else brain.Wake();break;
                 case "visible":
-                    if(value==1)Reveal();else {Hide();ApplySync();timer.Interval=250;}
+                    if(value==1)Reveal();else {Dismiss();Hide();FastClock(false);ApplySync();timer.Interval=250;}
                     break;
-                case "home":LayoutPet(true,Point.Empty,false);break;
+                case "home":LayoutPet(true,Point.Empty,false);config.Position=Location;lastInput=brain.Time;break;
                 case "scale":config.Scale=value;LayoutPet(false,Center,true);break;
                 case "sync":config.Sync=value==1;ApplySync();break;
-                case "top":TopMost=config.Top=value==1;break;
+                case "top":TopMost=config.Top=value==1;if(hub!=null&&!hub.IsDisposed)hub.TopMost=TopMost;break;
                 case "sound":brain.Sound=config.Sound=value==1;break;
                 case "auto":
                     try{Settings.Starts=value==1;}
@@ -248,11 +285,15 @@ namespace Tuanli
                 case "minutes":config.Minutes=value;brain.SleepAfter=value*60;break;
             }
             if(action=="scale"||action=="sync"||action=="top"||action=="sound"||action=="minutes"||action=="home")Persist();
+            if(action=="scale"||action=="top"||action=="home")Gather();
+            if(action=="friend"||action=="theme")FlushBook();
             Active();
         }
         protected override void Dispose(bool disposing){
             if(disposing&&!ending){
                 ending=true;ready=false;
+                FastClock(false);
+                EndWorld();
                 if(registered)Native.Keyboard(Handle,false);
                 if(panel!=null&&!panel.IsDisposed)panel.Close();
                 timer.Dispose();tray.Visible=false;tray.Dispose();

@@ -40,9 +40,14 @@ namespace Tuanli
             }
         }
         public void Frame(Graphics canvas,int w,int h,Brain b,float cursorX,float cursorY) {
-            g=canvas;Prepare(g);
+            g=canvas;Prepare(g);theme=b.Theme;friend=b.Friend;
             var scene=At(0,0,0,w/(float)Width,h/(float)Height);
             float time=(float)b.Time,t=(float)b.Progress;
+            Climate(b,time);
+            if(b.Stride!=0&&b.State==Mood.Idle){
+                Travel(b,time,b.Stride,cursorY);
+                Bubble(b);End(scene);return;
+            }
             Mood m=b.State;
             float v=m==Mood.Drag||m==Mood.Sleep?1:Env(t);
             float tired=(float)b.Drowsiness;
@@ -50,11 +55,15 @@ namespace Tuanli
             float gx=cursorX,gy=cursorY;
             if(m==Mood.Look){gx=(float)b.GazeX;gy=(float)b.GazeY;}
             if(m!=Mood.Idle && m!=Mood.Look) {gx*=1-v;gy*=1-v;}
+            if(b.Playing){
+                gx=2*Clamp((b.BallX-50)/320)-1;
+                gy=2*Clamp((b.BallY-20)/285)-1;
+            }
             float slouch=tired*37,dx=-7*tired,dy=breath*2.2f+slouch,angle=gx*3-7*tired,scale=1,chew=0;
             float left=(float)b.LeftTap,right=(float)b.RightTap,reach=(float)b.MouseReach,press=(float)b.MousePress;
             float swipe=0,lick=0,drag=m==Mood.Drag?1:0;
             switch(m) {
-                case Mood.Pet: angle+=v*8*Sin(time*6);dy-=v*7;dx=5*v*Sin(time*6);break;
+                case Mood.Pet: angle+=v*(5*Sin(time*6)+5*(float)b.Caress);dy-=v*7;dx=v*(3*Sin(time*6)+12*(float)b.Caress);break;
                 case Mood.Poke: angle+=v*7*Sin(t*8);scale+=.035f*v;dy-=10*v;break;
                 case Mood.Sad:angle-=v*7;dy+=v*10;break;
                 case Mood.Angry:dx=Sin(t*51)*4*v;swipe=Curve((t-.13)/.16)*Curve((.6-t)/.25);angle-=swipe*6;break;
@@ -64,35 +73,88 @@ namespace Tuanli
                 case Mood.Happy:dy-=v*(6+6*Sin(t*15));angle+=v*6*Sin(t*10);break;
                 case Mood.Yawn:dy-=v*12;angle+=v*5;break;
                 case Mood.Wake:dy-=18*Env(t,.1f,.36f);angle+=v*5*Sin(t*23);break;
-                case Mood.Drag:angle=5*Sin(time*7);dy-=5;break;
+                case Mood.Drag:angle=2*Sin(time*7);break;
+                case Mood.Tail:gx=-.94f*v;gy=.55f*v;angle-=v*10;dx-=12*v;break;
+                case Mood.Five:angle=-b.PawSide*8*v;dx=-b.PawSide*12*v;dy-=6*v;break;
+                case Mood.Stretch:dy+=17*v;angle+=v*4*Sin(t*5);break;
                 case Mood.Lick:lick=v;angle-=v*10;dx-=v*8;dy+=v*(7+4*Sin(t*33));break;
             }
-            float bx=211+dx+gx*7,by=157+dy+4*gy+2*(left+right);
+            float swing=(float)b.Swing,lift=(float)b.Lift;
+            float hurry=(float)b.Hurry;
+            dy+=hurry*(7+3*Sin(time*26));
+            gy+=hurry*(.74f-gy);gx*=1-hurry;
+            angle+=swing*.73f;dx+=swing*1.3f;
+            float stretch=m==Mood.Stretch?Env(t,.34f,.64f):0;
+            float squash=Clamp(1-b.Landing/.32)*Sin(20*b.Landing)*.058f;
+            float bx=211+dx+gx*7,by=157+dy+lift+4*gy+2*(left+right);
+            by=Math.Max(by,(b.Picture==null?126:156)*scale+Math.Abs(angle)*1.65f+3);
             E(204,337,184,17,"22412827"); E(191,341,140,10,"22412827");
-            Tail(time,tired);
-            Body(breath,dy*.08f);
+            float twitch=m==Mood.Tail?v*(16+19*Sin(t*28)):swing*.8f;
+            if(friend==Companion.Cat)Tail(time,tired,twitch);
+            else if(friend==Companion.Bee)Wings(time,tired,twitch,hurry,lift);
+            else if(friend==Companion.Whale)Flukes(time,tired,twitch);
+            Body(breath,dy*.08f+lift*.45f,swing+3*Sin(time*2)+angle*.38f);
             float mx=366+gx*12,my=309+gy*10;
             MouseDevice(mx,my,press);
             Keyboard(b);
-            if(left>.3f)Star(70+23*b.LeftKey,247-9*left,.72f*left,"FFCF55");
-            if(right>.3f)Star(185+23*b.RightKey,247-9*right,.72f*right,"FFCF55");
             float ax=136+(84+23*b.LeftKey-136)*left+lick*50;
             float ay=272+left*16-lick*46+drag*9*Sin(time*16);
             float rx=266+(205+23*b.RightKey-266)*right;
             float ry=272+right*16-drag*9*Sin(time*16);
             rx+=(mx-rx)*reach;ry+=(my-ry-6)*reach+4*press-18*Sin(reach*3.14159);
             rx-=swipe*8;ry-=swipe*74;
-            if(lick==0)Paw(-1,ax,ay,0,1,-6+tired*5,false);
-            if(swipe==0)Paw(1,rx,ry,0,1,7+reach*10,false);
-            var head=At(bx,by,angle,scale,scale-.09f*tired);
-            Face(m,gx,gy,(float)b.Blink,t,v,time,chew,tired);
+            ax+=swing-19*stretch;rx+=swing+22*stretch;
+            ay+=lift*.58f+34*stretch;ry+=lift*.58f+34*stretch;
+            float five=m==Mood.Five?Env(t,.18f,.68f):0;
+            bool aiming=b.Playing&&b.Approach>0;
+            float bat=aiming?(float)b.Approach:b.Playing?Curve(1-b.Contact/.38):0;
+            float aim=aiming?(float)b.AimX:(float)b.ContactX;
+            int side=aiming?(aim<210?-1:1):b.PawSide;
+            float liftL=side<0?five+bat:0,liftR=side>0?five+bat:0;
+            float lTarget=five>0?87:aim,rTarget=five>0?333:aim;
+            ax+=(lTarget-ax)*liftL;rx+=(rTarget-rx)*liftR;
+            ay-=five>0?liftL*(86+4*Sin(t*22)):liftL*49;
+            ry-=five>0?liftR*(86+4*Sin(t*22)):liftR*49;
+            E(ax,289+17*left+stretch*32,27-liftL*16,7,"35532B32");
+            E(rx,289+17*right+reach*27+stretch*32,27-liftR*16,7,"35532B32");
+            if(lick==0&&liftL==0)Paw(-1,ax,ay,0,1,-6+tired*5,false);
+            if(swipe==0&&liftR==0)Paw(1,rx,ry,0,1,7+reach*10,false);
+            var head=At(bx,by,angle,scale+squash,scale-.09f*tired-squash);
+            if(b.Picture!=null)PictureHead(b.Picture,time);
+            else Face(m,gx,gy,(float)b.Blink,t,v,time,chew,tired);
+            if(hurry>.03f){
+                for(int i=-1;i<=1;i+=2){
+                    var brow=At(54*i,-12,0,i*hurry,hurry);
+                    Arc(Ink,4,-15,6,-9,5,4,0,12,-6);
+                    End(brow);
+                }
+                var bead=At(-93,-24+8*Sin(time*7),-8,hurry,hurry);
+                Shape("M 0 -15 C 3 -6 11 0 11 7 C 11 21 -11 21 -11 7 C -11 -1 -4 -7 0 -15 Z","95D7EF",Ink,3);
+                E(-4,5,2,4,White);End(bead);
+            }
             End(head);
-            if(lick>0)Paw(-1,ax,ay,0,1,22*lick,false);
-            if(swipe>0)Paw(1,rx,ry,0,1+swipe*.47f,-18*swipe,swipe>.46f);
+            if(hurry>.1f)for(int i=0;i<3;i++){
+                float shift=5*Sin(26*time+i*2);
+                Line(Ink,3*hurry,87-i*6,247+i*9+shift,71-i*6,232+i*9+shift);
+                Line(Ink,3*hurry,321+i*6,247+i*9-shift,337+i*6,232+i*9-shift);
+            }
+            if(lick>0||liftL>0)Paw(-1,ax,ay,liftL+lick,1+.36f*liftL,22*lick-14*liftL,liftL>.42f);
+            if(swipe>0||liftR>0)Paw(1,rx,ry,swipe+liftR,1+swipe*.47f+.36f*liftR,-18*swipe+14*liftR,swipe+liftR>.42f);
+            if(left>.3f)Star(ax-32,ay-18,.72f*left,"FFCF55");
+            if(right>.3f)Star(rx+32,ry-18,.72f*right,"FFCF55");
+            if(five>0)SparkRing(b.PawSide<0?87:333,186,t*1.34f-.21f,59);
+            if(b.Playing){SparkRing((float)b.ContactX,222,(float)b.Contact,40);Yarn(b);}
+            if(m==Mood.Tail&&v>.03f){
+                var a=At(37,114+9*Sin(t*9),-15,v,v);
+                Arc(Ink,6,-9,-8,-8,-26,24,-15,4,0);Line(Ink,6,4,0,2,6);E(1,17,3.8f,3.8f,Ink);End(a);
+            }
+            SparkRing(bx+85,by-55,(float)b.DressAge,41);
+            SparkRing(112,315,(float)b.Landing-.07f,26);
+            SparkRing(290,315,(float)b.Landing-.07f,26);
             if(m==Mood.Feed){
                 float jump=Curve(t/.35);
                 float sz=Curve(t/.12)*(1-.29f*Curve((t-.36)/.06)-.31f*Curve((t-.54)/.06)-.4f*Curve((t-.71)/.08));
-                Fish(374-(374-bx-15)*jump,262+(by+42-262)*jump-46*Sin(3.14159*jump),42-39*jump,sz);
+                Fish(374-(374-bx-15)*jump,257+(by+46-257)*jump-14*Sin(3.14159*jump),24-28*jump,sz);
                 for(int j=0;j<3;j++){
                     float q=(t-.38f-.18f*j)*6;
                     if(q>0&&q<1){
@@ -101,7 +163,7 @@ namespace Tuanli
                     }
                 }
             }
-            Floating(m,t,v,time);End(scene);
+            Floating(m,t,v,time);Bubble(b);End(scene);
         }
     }
 }

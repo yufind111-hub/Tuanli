@@ -4,12 +4,13 @@ namespace Tuanli
 {
     internal enum Mood
     {
-        Idle, Pet, Happy, Poke, Sad, Angry, Feed, Lick, Yawn, Sleep, Wake, Look, Drag
+        Idle, Pet, Happy, Poke, Sad, Angry, Feed, Lick, Yawn, Sleep, Wake, Look, Drag,
+        Five, Tail, Stretch, Play, Dress, Drop, Bounce
     }
 
     // Controller and animator run on the same UI thread. All clocks are seconds
     // of elapsed time supplied by Tick, including the gesture and sleep timers.
-    internal sealed class Brain : IDisposable
+    internal sealed partial class Brain : IDisposable
     {
         readonly Random random;
         readonly Sounds sounds = new Sounds();
@@ -22,6 +23,8 @@ namespace Tuanli
         int movements;
         bool rightNext;
         double leftHit = -10, rightHit = -10, mouseHit = -10;
+        double effort;
+        public double Hurry {get{return Ease((effort-3)/4);}}
         double mouseArrival, mouseLeave = -10, reachAtArrival;
 
         public Mood State { get; private set; }
@@ -50,7 +53,7 @@ namespace Tuanli
         {
             get
             {
-                if (State != Mood.Idle && State != Mood.Look) return 0;
+                if (State != Mood.Idle && State != Mood.Look && !Playing) return 0;
                 double t = Time - nextBlink;
                 return Ease(t / .055) * (1 - Ease((t - .074) / .11));
             }
@@ -111,13 +114,17 @@ namespace Tuanli
         void Enter(Mood mood, double length)
         {
             Mood previous = State;
+            if(mood!=Mood.Play)Holding=false;
             droopAtEntry = Drowsiness;
             State = mood;
             duration = length;
             phase = 0;
             if (mood != Mood.Yawn) fallingAsleep = false;
             if (mood != Mood.Idle)
+            {
                 leftHit = rightHit = mouseHit = mouseLeave = -10;
+                effort=0;
+            }
             if (mood == Mood.Idle)
                 nextTrick = Time + 8 + random.NextDouble() * 11;
 
@@ -127,12 +134,15 @@ namespace Tuanli
             // Leave the purr intact while the cat smiles.
             if (previous != Mood.Pet || mood != Mood.Happy)
                 sounds.Play(mood);
+            if(Interacted!=null)Interacted(mood);
         }
 
         public void Tick(double dt)
         {
             if (!(dt > 0) || double.IsInfinity(dt)) return;
             Time += dt;
+            effort=Math.Max(0,effort-dt*5);
+            StepMotion(dt);
             if (Time >= nextBlink + .184)
                 nextBlink = Time + 2.1 + random.NextDouble() * 3.2;
 
@@ -167,17 +177,21 @@ namespace Tuanli
             {
                 // Alternate quiet grooms and curious scans, with an occasional yawn.
                 int roll = random.Next(10);
-                Mood trick = roll < 5 ? Mood.Look : roll < 9 ? Mood.Lick : Mood.Yawn;
+                Mood trick = roll < 4 ? Mood.Look : roll < 7 ? Mood.Lick : roll < 9 ? Mood.Stretch : Mood.Yawn;
+                if(Friend==Companion.Bee&&roll<6)trick=Mood.Stretch;
+                if(Friend==Companion.Whale&&roll<6)trick=Mood.Look;
+                if((Hour<6||Hour>=22||Weather==1)&&roll>=6)trick=Mood.Yawn;
+                if(Weather==2&&roll<3)trick=Mood.Look;
                 if (trick == lastTrick) trick = trick == Mood.Look ? Mood.Lick : Mood.Look;
                 lastTrick = trick;
                 lookSide = random.Next(2) == 0 ? -1 : 1;
-                Enter(trick, trick == Mood.Look ? 2.25 : trick == Mood.Lick ? 2.35 : 1.9);
+                Enter(trick, trick == Mood.Look ? 2.25 : trick == Mood.Lick ? 2.35 : trick == Mood.Stretch ? 2.8 : 1.9);
             }
         }
 
         public void Stroke(double distance)
         {
-            if (State == Mood.Drag || State == Mood.Feed || !(distance > 0)) return;
+            if (State == Mood.Drag || State == Mood.Feed || Playing || State==Mood.Five || State==Mood.Tail || !(distance > 0)) return;
             if ((Sleeping && Time < napGuard) || (State == Mood.Wake && phase < .3)) return;
             lastActivity = Time;
             if (Time - lastStroke > .32) distanceStroked = 0;
@@ -215,6 +229,7 @@ namespace Tuanli
             if (active == (State == Mood.Drag)) return;
             lastActivity = Time;
             Enter(active ? Mood.Drag : Mood.Idle, 0);
+            if(!active) Drop();
         }
 
         public void Nap()
@@ -240,7 +255,7 @@ namespace Tuanli
 
         bool IsAmbient
         {
-            get { return State == Mood.Idle || State == Mood.Lick || State == Mood.Look || State == Mood.Yawn; }
+            get { return State == Mood.Idle || State == Mood.Lick || State == Mood.Look || State == Mood.Yawn || State==Mood.Stretch; }
         }
 
         // Global input can interrupt idle gestures, but must not cancel a direct
@@ -269,6 +284,7 @@ namespace Tuanli
         public void Key()
         {
             if (!AcceptInput(false)) return;
+            effort=Math.Min(8,effort+1);
             if (rightNext && Time >= mouseLeave && MouseReach < .08)
             {
                 RightKey = (RightKey + random.Next(1, 5)) % 5;

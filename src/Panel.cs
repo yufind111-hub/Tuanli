@@ -8,19 +8,24 @@ namespace Tuanli
 {
     internal sealed class PanelState
     {
-        public bool Visible, Sleeping, Sync, Sound, Top, AutoStart;
+        public bool Visible, Sleeping, Sync, Sound, Top, AutoStart, Playing;
+        public int Theme=1, Volume=60;
+        public Companion Friend;
+        public Bitmap Picture {get;set;}
+        public bool Dark {get;set;}
         public int Scale = 100, SleepMinutes = 2;
     }
 
     // Real buttons keep normal Windows keyboard navigation and accessible names.
     internal sealed class PetPanel : Form
     {
-        const int W = 344, H = 448;
+        const int W = 344, FriendRow = 58, H = 532 + FriendRow;
+        static readonly string[] Names={"团栗","蜜糖蜂","海盐鲸"};
+        readonly CatArt artwork = new CatArt();
         static readonly int[] Delays = { 1, 2, 5, 10, 0 };
-        static readonly Color Paper = C(0xFFFBF4), Ink = C(0x502D2B), Muted = C(0x866853),
+        readonly Color Paper = C(0xFFFBF4), Ink = C(0x502D2B), Muted = C(0x866853),
             Line = C(0xEEDFCF), Mint = C(0x368D85), Hover = C(0xFFF0DA), Pressed = C(0xFFE1BB);
         readonly PanelState state;
-        readonly Icon avatar;
         readonly Action<string, int> perform;
         float zoom = 1;
 
@@ -29,10 +34,13 @@ namespace Tuanli
             get { var cp = base.CreateParams; cp.ClassStyle |= 0x20000; return cp; } // CS_DROPSHADOW
         }
 
-        public PetPanel(PanelState state, Icon icon, Action<string, int> perform)
+        public PetPanel(PanelState state, Action<string, int> perform)
         {
             this.state = state;
-            this.avatar = icon;
+            if(state.Dark){
+                Paper=C(0x24252F);Ink=C(0xFFF4E4);Muted=C(0xE3D6C5);Line=C(0x474958);
+                Hover=C(0x393B46);Pressed=C(0x474958);
+            }
             this.perform = perform;
             Text = "团栗";
             AutoScaleMode = AutoScaleMode.None;
@@ -49,14 +57,14 @@ namespace Tuanli
                 state.Sleeping ? 0 : 1, 0xEEEAFB, 0x625289);
             MainAction(2, state.Visible ? "hide" : "show", state.Visible ? "隐藏" : "显示",
                 state.Visible ? 0 : 1, 0xDFF1E8, 0x256D60);
-            Stepper(143, "scale", -1);
-            Stepper(143, "scale", 1);
-            Stepper(185, "minutes", -1);
-            Stepper(185, "minutes", 1);
-            Switch(235, "sync", "键鼠同步", () => state.Sync, v => state.Sync = v);
-            Switch(273, "sound", "互动音效", () => state.Sound, v => state.Sound = v);
-            Switch(311, "top", "桌宠置顶", () => state.Top, v => state.Top = v);
-            Switch(349, "auto", "开机启动", () => state.AutoStart, v => state.AutoStart = v);
+            Stepper(227, "scale", -1);
+            Stepper(227, "scale", 1);
+            Stepper(269, "minutes", -1);
+            Stepper(269, "minutes", 1);
+            Switch(319, "sync", "键鼠同步", () => state.Sync, v => state.Sync = v);
+            Switch(357, "sound", "互动音效", () => state.Sound, v => state.Sound = v);
+            Switch(395, "top", "桌宠置顶", () => state.Top, v => state.Top = v);
+            Switch(433, "auto", "开机启动", () => state.AutoStart, v => state.AutoStart = v);
             Footer(14, 138, "home", "回到屏幕角落", Muted);
             Footer(226, 104, "quit", "退出团栗", C(0xA95042));
             AddButton(302, 10, 30, 30, "关闭面板", Close,
@@ -64,6 +72,72 @@ namespace Tuanli
                     if (hot) Box(g, 1, 1, 28, 28, 14, down ? Pressed : Hover);
                     Glyph(g, "close", 5, 5, hot ? Ink : Muted);
                 });
+            MainAction(3,"play",state.Playing?"收球":"玩球",state.Playing?0:1,0xFFE0DC,0x993F53);
+            Wardrobe(0,"原味");Wardrobe(1,"小雏菊");Wardrobe(2,"草莓糖");Wardrobe(3,"月光蓝");
+            for(int i=1;i<=5;i++)Volume(i);
+            AddButton(275,357,57,38,"切换音效",delegate{
+                state.Sound=!state.Sound;
+                perform("sound",state.Sound?1:0);Invalidate(true);
+            },(g,hot,down)=>{
+                Box(g,11,9,38,21,10.5f,state.Sound?Mint:C(0xD5C8BA));
+                Box(g,state.Sound?30.5f:13.5f,11.5f,16,16,8,Color.White);
+            });
+            for(int i=0;i<Names.Length;i++)FriendButton(i);
+            AddButton(209,10,87,31,"管理中心",()=>Commit("center",0),(g,hot,down)=>{
+                Box(g,0,0,87,31,12,hot?C(0x246F65):C(0x307F74));
+                Label(g,"管理中心",43,15,14,Color.White,true,true);
+            });
+            foreach(Control c in Controls)c.TabIndex=c.Top*W+c.Left;
+        }
+
+        void FriendButton(int index){
+            AddButton(18+index*105,149,98,48,Names[index],delegate{
+                state.Friend=(Companion)index;
+                perform("friend",index);Invalidate(true);
+            },(g,hot,down)=>{
+                bool selected=(int)state.Friend==index;
+                Color tint=index==2?C(0xDDF2FB):index==1?C(0xFFF0B8):C(0xFFE6CC);
+                Color ink=index==2?C(0x266B94):index==1?C(0x946009):C(0xA04F23);
+                Box(g,1,1,96,46,13,selected||hot?tint:C(0xF8F1E7));
+                if(selected)using(var pen=new Pen(ink,1.6f))
+                    using(var r=Round(1,1,96,46,13))g.DrawPath(pen,r);
+                artwork.Profile(g,(Companion)index,state.Theme,25,24,hot?46:42);
+                Label(g,Names[index],69,24,13,selected?ink:C(0x765844),selected,true);
+            },true);
+        }
+
+        protected override void Dispose(bool disposing){
+            if(disposing)artwork.Dispose();
+            base.Dispose(disposing);
+        }
+
+        void Wardrobe(int index,string title){
+            AddButton(18+index*79,149,71,64,title,delegate{
+                state.Theme=index;
+                perform("theme",index);
+                Invalidate(true);
+            }, (g,hot,down)=>{
+                bool chosen=state.Theme==index;
+                Color tint=index==2?C(0xFFE4E6):index==3?C(0xE9EAFF):index==1?C(0xDDF3E9):C(0xFFE6C6);
+                Color outline=index==2?C(0xC34A69):index==3?C(0x6465B2):index==1?C(0x21816E):C(0xB26023);
+                Box(g,1,1,69,62,13,chosen||hot?tint:C(0xF8F1E7));
+                if(chosen)using(var line=new Pen(outline,1.6f))
+                    using(var shape=Round(1,1,69,62,13))g.DrawPath(line,shape);
+                artwork.Badge(g,index,35,22,hot?36:32);
+                Label(g,title,35.5f,48,13,chosen?outline:C(0x765844),chosen,true);
+            });
+        }
+
+        void Volume(int step){
+            AddButton(153+step*17,358,17,36,"音量 "+step*20+"%",delegate{
+                state.Volume=step*20;
+                state.Sound=true;
+                perform("volume",state.Volume);Invalidate(true);
+            },(g,hot,down)=>{
+                int height=4+3*step;
+                Box(g,2,28-height,12,height,3,hot?C(0xF2A258):
+                    state.Sound&&state.Volume>=step*20?Mint:C(0xE2D5C7));
+            });
         }
 
         public void Popup(Point screenLocation)
@@ -120,12 +194,13 @@ namespace Tuanli
                 Draw(g, hot, hot && Capture);
                 if (Focused && ShowFocusCues)
                     using (var r = Round(1, 1, Logical.Width - 2, Logical.Height - 2, 9))
-                    using (var pen = new Pen(Ink) { DashStyle = DashStyle.Dot }) g.DrawPath(pen, r);
+                    using (var pen = new Pen(panel.Ink) { DashStyle = DashStyle.Dot }) g.DrawPath(pen, r);
             }
         }
 
-        void AddButton(int x, int y, int w, int h, string label, Action click, Action<Graphics,bool,bool> draw)
+        void AddButton(int x, int y, int w, int h, string label, Action click, Action<Graphics,bool,bool> draw, bool friendRow=false)
         {
+            if(!friendRow&&y>=149)y+=FriendRow;
             var rect = new Rectangle(x, y, w, h);
             var b = new Item {
                 AccessibleName = label, Logical = rect, Bounds = rect, TabIndex = Controls.Count,
@@ -137,13 +212,14 @@ namespace Tuanli
 
         void MainAction(int index, string symbol, string label, int value, int bg, int fg)
         {
-            string key = index == 0 ? "feed" : index == 1 ? "nap" : "visible";
-            AddButton(18 + index * 106, 77, 96, 50, label, () => Commit(key, value),
+            string key = index == 0 ? "feed" : index == 1 ? "nap" : index==3?"play":"visible";
+            int slot=index==3?1:index==0?0:index+1;
+            AddButton(18 + slot * 79, 76, 71, 62, label, () => Commit(key, value),
                 (g, hot, down) => {
-                    Box(g, 0, 0, 96, 50, 14, C(bg));
-                    if (hot) Box(g, 0, 0, 96, 50, 14, Color.FromArgb(down ? 34 : 16, Ink));
-                    Glyph(g, symbol, 16, 15, C(fg));
-                    Label(g, label, 43, 25, 15, C(fg), true);
+                    Box(g, 0, 0, 71, 62, 14, C(bg));
+                    if (hot) Box(g, 0, 0, 71, 62, 14, Color.FromArgb(down ? 34 : 16, Ink));
+                    Glyph(g, symbol=="feed"&&state.Friend==Companion.Bee?"honey":symbol, 25, 10, C(fg));
+                    Label(g, label, 35.5f, 44, 14, C(fg), true,true);
                 });
         }
 
@@ -163,7 +239,7 @@ namespace Tuanli
                 Invalidate(true);
             }, (g, hot, down) => {
                 bool limit = disabled();
-                Box(g, 1, 1, 32, 32, 10, hot && !limit ? (down ? Pressed : Hover) : C(0xF7EFE4));
+                Box(g, 1, 1, 32, 32, 10, hot && !limit ? (down ? Pressed : Hover) : state.Dark?C(0x393B46):C(0xF7EFE4));
                 Glyph(g, size ? (left ? "minus" : "plus") : (left ? "prev" : "next"),
                     7, 7, limit ? C(0xCDBAAA) : Ink);
             });
@@ -171,15 +247,16 @@ namespace Tuanli
 
         void Switch(int y, string key, string label, Func<bool> get, Action<bool> set)
         {
-            AddButton(12, y, 320, 38, label, () => {
+            AddButton(12, y, key=="sound"?150:320, 38, label, () => {
                 set(!get());
                 perform(key, get() ? 1 : 0);
                 Invalidate(true);
             }, (g, hot, down) => {
                 bool on = get();
-                if (hot) Box(g, 0, 0, 320, 38, 11, down ? Pressed : Hover);
+                if (hot) Box(g, 0, 0, key=="sound"?150:320, 38, 11, down ? Pressed : Hover);
                 Glyph(g, key, 12, 9, Muted);
                 Label(g, label, 43, 19, 15, Ink);
+                if(key=="sound")return;
                 Box(g, 274, 9, 38, 21, 10.5f, on ? Mint : C(0xD5C8BA));
                 Box(g, on ? 293.5f : 276.5f, 11.5f, 16, 16, 8, Color.White);
             });
@@ -187,7 +264,7 @@ namespace Tuanli
 
         void Footer(int x, int w, string key, string label, Color ink)
         {
-            AddButton(x, 402, w, 36, label, () => Commit(key, 1), (g, hot, down) => {
+            AddButton(x, 486, w, 36, label, () => Commit(key, 1), (g, hot, down) => {
                 if (hot) Box(g, 0, 0, w, 36, 10, down ? Pressed : Hover);
                 Glyph(g, key, 10, 8, ink);
                 Label(g, label, 38, 18, 14, ink);
@@ -209,18 +286,17 @@ namespace Tuanli
             using (var path = Round(.7f, .7f, W - 1.4f, H - 1.4f, 18.5f))
             using (var p = new Pen(C(0xDFCBB8), 1.4f)) g.DrawPath(p, path);
             Box(g, 18, 14, 49, 49, 24.5f, C(0xFFE9CC));
-            if (avatar != null) {
-                // DrawIcon uses device pixels on .NET Framework, ignoring world scaling.
-                var saved = g.Save();
-                g.ResetTransform();
-                using (var pic = new Icon(avatar, Pixel(40), Pixel(40)))
-                    g.DrawIcon(pic, new Rectangle(Pixel(22), Pixel(18), Pixel(40), Pixel(40)));
-                g.Restore(saved);
-            }
-            Label(g, "团栗", 78, 27, 21, Ink, true);
-            Box(g, 133, 26, 7, 7, 3.5f, !state.Visible ? Muted : state.Sleeping ? C(0x8A79B8) : Mint);
-            Label(g, !state.Visible ? "已隐藏" : state.Sleeping ? "打盹中" : "陪伴中", 146, 29, 13, Muted);
-            Label(g, "来回滑动摸头  ·  轻点戳戳  ·  按住拖动", 78, 53, 13, Muted);
+            if((int)state.Friend<3)artwork.Profile(g,state.Friend,state.Theme,42,38,47);
+            else if(state.Picture!=null)g.DrawImage(state.Picture,new Rectangle(22,18,40,40));
+            Label(g, (int)state.Friend<3?Names[(int)state.Friend]:"伙伴", 75, 27, 18, Ink, true);
+            int status=state.Friend==Companion.Cat?119:135;
+            Box(g, status, 26, 7, 7, 3.5f, !state.Visible ? Muted : state.Sleeping ? C(0x8A79B8) : Mint);
+            Label(g, !state.Visible ? "已隐藏" : state.Sleeping ? "打盹中" : state.Playing?"玩球中":"陪伴中", status+13, 29, 13, Muted);
+            string hint=state.Friend==Companion.Bee?"滑动摸头  ·  点手击掌  ·  轻碰翅膀":
+                state.Friend==Companion.Whale?"滑动摸头  ·  点鳍击掌  ·  轻碰尾鳍":"滑动摸头  ·  点爪击掌  ·  轻碰尾巴";
+            Label(g, state.Playing?"拖住球再松手，试试抛接球":hint, 78, 53, 13, Muted);
+            var settingsLayer=g.Save();
+            g.TranslateTransform(0,84+FriendRow);
             Glyph(g, "scale", 24, 150, Muted);
             Label(g, "桌宠大小", 55, 160, 15, Ink);
             Label(g, state.Scale + "%", 259, 160, 14, Ink, true, true);
@@ -231,6 +307,7 @@ namespace Tuanli
                 g.DrawLine(p, 23, 227, 321, 227);
                 g.DrawLine(p, 23, 395, 321, 395);
             }
+            g.Restore(settingsLayer);
         }
 
         static Color C(int rgb) { return Color.FromArgb(unchecked((int)0xFF000000) | rgb); }
@@ -269,6 +346,16 @@ namespace Tuanli
                 LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round
             }) {
                 switch (name) {
+                    case "honey":
+                        using(var jar=Round(2,6,16,13,4))g.DrawPath(p,jar);
+                        using(var lid=Round(1,2,18,4,2))g.DrawPath(p,lid);
+                        g.DrawBezier(p,3,10,12,7,9,17,17,12);break;
+                    case "play":
+                        g.DrawEllipse(p,2,1,16,16);
+                        g.DrawBezier(p,2,9,7,8,10,6,12,1);
+                        g.DrawBezier(p,4,13,9,12,14,8,16,4);
+                        g.DrawBezier(p,10,10,14,12,13,20,20,18);
+                        break;
                     case "feed":
                         g.DrawBezier(p, 5, 10, 9, 2, 16, 4, 20, 10);
                         g.DrawBezier(p, 5, 10, 9, 18, 16, 16, 20, 10);

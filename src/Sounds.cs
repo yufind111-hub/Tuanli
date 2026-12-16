@@ -14,6 +14,19 @@ namespace Tuanli
         SoundPlayer current;
         int playedAt;
         bool enabled;
+        int volume=60;
+        public int Volume
+        {
+            get { return volume; }
+            set {
+                int level=Math.Max(20,Math.Min(value,100));
+                if(level==volume)return;
+                bool on=Enabled;
+                Clear();
+                volume=level;
+                Enabled=on;
+            }
+        }
         public bool Enabled
         {
             get { return enabled; }
@@ -30,7 +43,7 @@ namespace Tuanli
             SoundPlayer player;
             if (!clips.TryGetValue(mood, out player))
             {
-                byte[] wav = Synthesize(mood);
+                byte[] wav = Synthesize(mood,volume);
                 if (wav == null) return; // Dragging, working and spontaneous idle actions are quiet.
                 player = new SoundPlayer(new MemoryStream(wav, false));
                 clips.Add(mood, player);
@@ -49,7 +62,7 @@ namespace Tuanli
         }
 
         // Mono PCM, 16-bit little-endian. Exposed internally for the offline tests.
-        internal static byte[] Synthesize(Mood mood)
+        internal static byte[] Synthesize(Mood mood,int gain=100)
         {
             double seconds;
             switch (mood)
@@ -61,6 +74,12 @@ namespace Tuanli
                 case Mood.Angry: seconds = .36; break;
                 case Mood.Happy: seconds = .42; break;
                 case Mood.Wake:  seconds = .23; break;
+                case Mood.Five: seconds=.53;break;
+                case Mood.Play: seconds=.24;break;
+                case Mood.Bounce: seconds=.14;break;
+                case Mood.Dress: seconds=.65;break;
+                case Mood.Drop: seconds=.33;break;
+                case Mood.Tail: seconds=.56;break;
                 default: return null;
             }
 
@@ -115,6 +134,24 @@ namespace Tuanli
                                 * Math.Exp(-28 * u) * Math.Min(1, u * 420);
                         }
                     }
+                    else if(mood==Mood.Five)
+                        sample=Pluck(t-.18,784,.22)+Pluck(t-.27,1174.66,.26)
+                            +.19*white*Math.Exp(-Math.Abs(t-.24)*104);
+                    else if(mood==Mood.Dress)
+                        sample=Pluck(t,659.25,.32)+Pluck(t-.09,830.61,.36)+Pluck(t-.18,987.77,.44);
+                    else if(mood==Mood.Bounce||mood==Mood.Play||mood==Mood.Drop){
+                        double f=mood==Mood.Drop?198:mood==Mood.Play?472:284;
+                        phase+=Tau*f*(.6+1.45*Math.Exp(-37*t))/Rate;
+                        sample=(.21*Math.Sin(phase)+.06*breath)*Math.Exp(-25*t);
+                        if(mood==Mood.Drop)sample+=Pluck(t-.083,1108.73,.23)*.67;
+                        if(mood==Mood.Play)sample+=Pluck(t-.04,880,.19)*.58;
+                    }
+                    else if(mood==Mood.Tail){
+                        double f=376+218*Math.Sin(x*Math.PI*1.4)+11*Math.Sin(t*41);
+                        phase+=Tau*f/Rate;
+                        sample=.17*Math.Pow(Math.Sin(Math.PI*x),.8)*(.69*Math.Sin(phase)
+                            +.39*Math.Sin(phase*2)+.23*Math.Sin(phase*3)+.14*Math.Sin(phase*4)+.14*breath);
+                    }
                     else if (mood == Mood.Happy)
                         sample = Pluck(t, 659.26, .24) + Pluck(t - .12, 987.77, .3);
                     else
@@ -128,7 +165,7 @@ namespace Tuanli
                             + .08 * Math.Sin(3 * phase) + (mood == Mood.Angry ? .64 : .12) * breath);
                     }
                     double fade = Math.Min(1, Math.Min(i, count - i - 1) / (Rate * .012));
-                    writer.Write((short)(sample * fade * 32767));
+                    writer.Write((short)(sample * fade * 32767 * gain/100.0));
                 }
                 return stream.ToArray();
             }
@@ -142,7 +179,8 @@ namespace Tuanli
                 * (Math.Sin(phase) + .22 * Math.Sin(phase * 2.01));
         }
 
-        public void Dispose()
+        public void Dispose(){Clear();}
+        void Clear()
         {
             Enabled = false;
             foreach (SoundPlayer player in clips.Values)

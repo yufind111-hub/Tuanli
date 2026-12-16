@@ -7,7 +7,7 @@ using Microsoft.Win32;
 
 namespace Tuanli
 {
-    internal sealed class Settings
+    internal sealed partial class Settings
     {
         readonly string Folder, FileName;
         public Settings() : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Tuanli")) {}
@@ -18,7 +18,8 @@ namespace Tuanli
         const string Run=@"Software\Microsoft\Windows\CurrentVersion\Run";
         static string Command { get {return "\""+Application.ExecutablePath+"\"";} }
         public bool Sync=true,Top=true,Sound;
-        public int Scale=100,Minutes=2;
+        public int Scale=100,Minutes=2,Theme=1,Volume=60;
+        public Companion Friend;
         public Point? Position;
         public static bool Starts{
             get{
@@ -44,6 +45,9 @@ namespace Tuanli
                     case "left": x=n;break;
                     case "top": y=n;break;
                     case "sound": Sound=n==1;break;
+                    case "volume": if(n>=20&&n<=100&&n%20==0)Volume=n;break;
+                    case "theme": if(n>=0&&n<=7)Theme=n;break;
+                    case "friend": if(n>=0&&n<=(int)Companion.CustomB)Friend=(Companion)n;break;
                     case "sync": Sync=n==1;break;
                     case "pinned": Top=n==1;break;
                 }
@@ -57,7 +61,8 @@ namespace Tuanli
             var tmp=FileName+".new";
             File.WriteAllLines(tmp,new[]{
                 "scale="+Scale,"minutes="+Minutes,"sound="+(Sound?1:0),"sync="+(Sync?1:0),
-                "pinned="+(Top?1:0),"left="+location.X,"top="+location.Y
+                "pinned="+(Top?1:0),"left="+location.X,"top="+location.Y,
+                "theme="+Theme,"volume="+Volume,"friend="+(int)Friend
             });
             if(File.Exists(FileName))File.Replace(tmp,FileName,null);else File.Move(tmp,FileName);
         }

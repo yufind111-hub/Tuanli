@@ -10,6 +10,15 @@ namespace Tuanli
     // Receive only the header of device notifications. No key data, text, hook or clipboard access.
     internal static class Native
     {
+        [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint ms);
+        [DllImport("winmm.dll")] static extern uint timeEndPeriod(uint ms);
+        // Use shorter waits only for active animation on Windows builds with process-scoped timers.
+        static readonly bool shortWaits=Environment.OSVersion.Version.Build>=19041;
+        internal static bool FrameClock(bool active){
+            if(!shortWaits)return false;
+            if(active)return timeBeginPeriod(1)==0;
+            timeEndPeriod(1);return false;
+        }
         [StructLayout(LayoutKind.Sequential)] struct Device {
             public ushort page,usage;
             public uint flags;
