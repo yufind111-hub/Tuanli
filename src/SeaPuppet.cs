@@ -113,7 +113,7 @@ namespace Tuanli {
             SeaCut("M 314 467 L 417 469 L 405 478 L 412 506 L 453 519 L 468 504 L 505 528 L 548 575 L 548 612 L 519 618 L 505 622 L 482 631 L 460 635 L 451 642 L 432 643 L 416 649 L 397 646 L 389 653 L 373 652 L 364 649 L 351 652 L 337 647 L 317 645 L 287 634 L 188 625 L 193 524 L 285 492 L 302 491 Z");
             End(state);
         }
-        void SeaHead(float time,float nod,float fin,float curl,bool sleeping,float chew){
+        void SeaHead(float time,float nod,float fin,float curl,bool sleeping,float chew,float yaw){
             var s=SeaHinge(380,354,nod);
             var left=SeaHinge(258,275,-fin*.72f);
             SeaCut("M 191 262 L 252 249 L 254 303 L 184 308 Z");
@@ -126,7 +126,7 @@ namespace Tuanli {
             End(strand);
             SeaCut("M 224 209 L 318 96 L 355 89 L 382 80 L 400 72 L 421 80 L 476 84 L 556 133 L 590 259 L 575 262 L 550 251 L 529 257 L 524 254 C 519 297 515 331 503 340 L 497 345 C 481 395 422 367 449 410 C 424 416 411 380 427 361 L 437 351 C 406 358 345 368 299 333 L 303 353 C 308 379 280 394 262 378 C 282 380 286 362 271 352 C 263 340 266 324 269 296 L 264 317 L 253 312 L 252 272 L 230 238 Z");
             var expression=At(0,0,0,.5f,.5f);
-            WhaleFace(false,sleeping,chew);
+            WhaleFace(false,sleeping,chew,yaw);
             if(festiveHat)HatAt(801,255,6,3.1f,time);
             else SeaPin(590,299,2.65f,time);
             End(expression);End(s);

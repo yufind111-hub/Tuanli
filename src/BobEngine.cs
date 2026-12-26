@@ -16,7 +16,7 @@ using Map = System.Collections.Generic.Dictionary<string,object>;
 namespace Tuanli {
     internal enum ChatMode { Offline, VTuber, Compatible }
 
-    // Only connection fields are persisted. Chat history and voice are per-session.
+    // ChatProfile persists connection fields. ChatArchive and VoiceProfile are separate.
     internal sealed class ChatOptions {
         public ChatMode Mode;
         internal string LocalId=OfflineLibrary.Original;
@@ -29,7 +29,8 @@ namespace Tuanli {
         internal bool SameConnection(ChatOptions other){
             return Mode==other.Mode&&Vt==other.Vt&&Url==other.Url&&Model==other.Model&&Key==other.Key&&LocalId==other.LocalId;
         }
-        public static Uri CompletionUrl(string endpoint){
+        public static Uri CompletionUrl(string endpoint){return ApiUrl(endpoint,"/chat/completions");}
+        internal static Uri ApiUrl(string endpoint,string suffix){
             Uri uri;
             if(!Uri.TryCreate(endpoint.TrimEnd('/'),UriKind.Absolute,out uri)||
                 !String.IsNullOrEmpty(uri.UserInfo+uri.Query+uri.Fragment)||uri.Port<1||
@@ -40,7 +41,7 @@ namespace Tuanli {
             if(uri.Host=="localhost"&&uri.Scheme=="http")b.Host="127.0.0.1";
             var path=b.Path.TrimEnd('/');
             if(path=="")path="/v1";
-            if(!path.EndsWith("/chat/completions",StringComparison.Ordinal))path+="/chat/completions";
+            if(!path.EndsWith(suffix,StringComparison.Ordinal))path+=suffix;
             b.Path=path;
             return b.Uri;
         }
@@ -52,6 +53,7 @@ namespace Tuanli {
         string lastUser;
         long recentAt;
         internal string Opener {get;set;}
+        internal string DiaryInstructions;
         internal void RememberUser(string text){lock(sync)lastUser=text;}
         // Only completed model turns are eligible for model context. Never use the
         // visible transcript: it also contains local actions and private memory commands.
@@ -96,6 +98,7 @@ namespace Tuanli {
         readonly object sync=new object();
         readonly EngineLifetime lifetime=new EngineLifetime();
         Process server;
+        internal bool Loaded {get{lock(sync)return server!=null&&!disposed&&!server.HasExited;}}
         string origin, password;
         bool disposed;
         internal bool Available { get {return library.Ready(localId);} }
@@ -165,10 +168,11 @@ namespace Tuanli {
                 return lastUser==null?"这次聊天里我还没听到上一句呢。":"你上一条消息是「"+lastUser+"」";
             if(local)await StartAsync(ct).ConfigureAwait(false);
             Uri url=ChatOptions.CompletionUrl(local?origin:options.Url);
-            var input=new List<object>{new {role="system",content=Persona.Prompt(options,text,DateTime.Now)}};
+            string system=DiaryInstructions??Persona.Prompt(options,text,DateTime.Now);
+            var input=new List<object>{new {role="system",content=system}};
             if(local){
                 // Keep complete user/assistant pairs when a long persona leaves less room.
-                int room=Math.Max(0,2800-Persona.Prompt(options,text,DateTime.Now).Length-text.Length);
+                int room=Math.Max(0,2800-system.Length-text.Length);
                 int start=0,used=String.Join("",context).Length;
                 while(start+1<context.Length&&used>room){used-=context[start].Length+context[start+1].Length;start+=2;}
                 if(start>0)context=new List<string>(context).GetRange(start,context.Length-start).ToArray();
@@ -183,7 +187,7 @@ namespace Tuanli {
             foreach(var item in context)input.Add(new {role=input.Count%2==1?"user":"assistant",content=item});
             input.Add(new {role="user",content=prompt});
             var json=new JavaScriptSerializer{MaxJsonLength=1024*1024,RecursionLimit=30};
-            var body=new Map{{"model",local?"bob":options.Model},{"messages",input},{"stream",false},{"max_tokens",local?128:320},{"temperature",local?0.35:0.65}};
+            var body=new Map{{"model",local?"bob":options.Model},{"messages",input},{"stream",false},{"max_tokens",local?(DiaryInstructions==null?128:280):320},{"temperature",local?0.35:0.65}};
             if(local)body.Add("chat_template_kwargs",new{enable_thinking=false});
             string key=local?password:options.Key;
             using(var req=new HttpRequestMessage(HttpMethod.Post,url)){

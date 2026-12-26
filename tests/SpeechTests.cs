@@ -101,7 +101,8 @@ class SpeechTests {
             win.Controls["draft"].Text="你好";((Button)win.Controls["submit"]).PerformClick();Pump();
             var speech=Field<SpeechWindow>(pet,"speech");
             Check(b.Message!=null&&b.Message.Contains(phrase)&&speech.Visible&&speech.Card!=null,"long greeting in chat");
-            Check(!speech.ContainsFocus&&speech.Card.Reader.Text.Pages.Count>1,"no stealing focus");
+            Check(!speech.ContainsFocus,"speech stole focus");
+            Check(speech.Card.Reader.Text.Pages.Count>1,"long greeting not paged, chars="+b.Message.Length);
             Check(Screen.FromControl(pet).WorkingArea.Contains(speech.Bounds),"onscreen");
             speech.ActivateButton(SpeechButton.Forward);Pump();Check(speech.Card.Reader.Page==1,"next");
             speech.ActivateButton(SpeechButton.Back);speech.ActivateButton(SpeechButton.Pause);Pump();

@@ -122,6 +122,7 @@ namespace Tuanli {
             return (int)Math.Round(Interval*distance*(Persona.Style(this)==4?1.15:1));
         }
         internal void RecordActivity(Pastime id,DateTime now){
+            MarkMoment(ActivityCode(id),now);
             ActivityTimes=new[]{now.Ticks}.Concat(ActivityTimes).Take(6).ToArray();
             ActivityIds=new[]{(int)id}.Concat(ActivityIds).Take(6).ToArray();
         }
@@ -132,6 +133,14 @@ namespace Tuanli {
             if(live.Food<35)return Pastime.Snack;
             if(live.Joy<42&&live.Power>=43)return Pastime.Ball;
             if(TemperAt(now)>=45||MoodAt(now)==2)return Pastime.Watch;
+            var planned=Planned(now);
+            if(planned!=Pastime.None)return planned;
+            int tendency=Disposition(now);
+            if(tendency>0&&turn%3==1){
+                var preference=new[]{Pastime.None,Pastime.Ball,Pastime.Watch,Pastime.Tidy}[tendency];
+                if((preference!=Pastime.Ball||live.Power>=43)&&(ActivityIds.Length==0||ActivityIds[0]!=(int)preference))
+                    return preference;
+            }
             int style=Persona.Style(this);
             var choices=style==1?new[]{Pastime.Watch,Pastime.Tidy,Pastime.Ball,Pastime.Watch}:
                 style==2?new[]{Pastime.Tidy,Pastime.Ball,Pastime.Watch,Pastime.Tidy}:

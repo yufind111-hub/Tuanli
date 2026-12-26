@@ -31,6 +31,7 @@ namespace Tuanli {
             nextGesture=brain.Time+(rest?55:240);
         }
         void ChooseCharacter(){
+            CancelWriting();diaryCheck=0;
             role=Character.Active(config.AiFolder,Book,brain.Skin);
             role.Data.Live=Book.Current;
             if(role.Data.Concern>0&&(DateTime.Today-new DateTime(role.Data.ConcernAt).Date).Days>1)role.ClearCare();
@@ -70,7 +71,7 @@ namespace Tuanli {
         }
         void EditCharacter(){
             if(ending)return;
-            CancelOpening();brain.EndActivity();
+            CancelWriting();CancelOpening();brain.EndActivity();
             bool before=paused;paused=true;ApplySync();
             if(Chatting)conversation.Stop();
             try{

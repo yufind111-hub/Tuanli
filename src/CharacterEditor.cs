@@ -83,7 +83,7 @@ namespace Tuanli {
                 nav[n]=ButtonAt(rail,"tab"+n,new[]{"人设与语气","记忆卡片","互动与模型","底色与铁律","记忆档案","作息与动作","情感与关系","性格卡与分享"}[n],17,151+i*43,162,38,Paper,Ink,()=>Switch(n));
                 var sheet=new Panel();sheet.SetBounds(224,22,512,480);Controls.Add(sheet);pages[n]=sheet;
             }
-            LabelAt(rail,"仅修改当前伙伴",11,542,174,26,9,Muted).TextAlign=ContentAlignment.MiddleCenter;
+            ButtonAt(rail,"journal","心情日记与成长",22,542,152,31,Mint,Teal,OpenDiary);
             var persona=pages[0];
             LabelAt(persona,"人设与语气",0,0,125,36,15,Ink,true);
             ButtonAt(persona,"openShelf","导入性格卡",128,0,106,34,Mint,Teal,BrowseCard);
@@ -159,7 +159,6 @@ namespace Tuanli {
             suggest.SetBounds(184,333,328,29);
             string destination=endpoint==""?"":service.Mode==ChatMode.VTuber?"Open-LLM-VTuber":ChatOptions.CompletionUrl(service.Url).Authority;
             sendNotes=Check(pages[4],"share","允许将相关记忆发给 "+CharacterData.Short(destination,30),endpoint!=""&&draft.ShareWith==endpoint,369);
-            LabelAt(pages[4],"私密卡片始终留在本机。已归档的内容不会加入对话。\n清空聊天不会删除这里的卡片。",0,410,512,62,9.2f,Muted);
             sendNotes.Enabled=remember.Checked&&(endpoint!=""||draft.ShareWith!="");
             if(endpoint=="")sendNotes.Text=draft.ShareWith==""?"离线模式 · 不向外部服务共享":"已授权一个外部服务，取消勾选可撤销";
             if(endpoint==""&&draft.ShareWith!="")sendNotes.Checked=true;
@@ -315,6 +314,7 @@ namespace Tuanli {
             }
             if(!draft.NextDayCare||!draft.Remember||!draft.RecallLife||!draft.Feel)draft.ForgetConcern();
             if(!draft.Feel){draft.Irritation=draft.Comfort=draft.Feeling=0;draft.LastContact=draft.EmotionAt=draft.FeltAt=0;}
+            if(!draft.Tracking || draft.Diary.WritingScope!=""&&draft.Diary.WritingScope!=Opening.Scope(draft,service))draft.Diary.WritingScope="";
             if(draft.OpeningScope!=""&&(!draft.DesktopReplies||draft.OpeningScope!=Opening.Scope(draft,service)))draft.OpeningScope="";
             try{role.Save(draft);DialogResult=DialogResult.OK;}
             catch(InvalidDataException e){Message(e.Message,true);}

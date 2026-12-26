@@ -8,8 +8,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("团栗")]
 [assembly: AssemblyDescription("团栗 · 互动桌宠")]
 [assembly: AssemblyProduct("团栗")]
-[assembly: AssemblyVersion("5.0.0.0")]
-[assembly: AssemblyFileVersion("5.0.0.0")]
+[assembly: AssemblyVersion("6.0.0.0")]
+[assembly: AssemblyFileVersion("6.0.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 namespace Tuanli
 {
@@ -164,7 +164,10 @@ namespace Tuanli
             brain.Tick(Math.Min(dt,4));
             if(!paused)brain.StepChatMotion();
             bool outside=!Bounds.Contains(pos)&&!OverSpeech(pos);
-            brain.SeaDeskRest=listen&&!walking&&!route.InFlight;
+            // Keep the keyboard through short typing pauses. With sync on,
+            // an idle whale should still be able to stand up between tasks.
+            brain.SeaDeskRest=listen&&!walking&&!route.InFlight&&
+                (brain.Friend!=Companion.Whale||brain.ImageBody||Chatting||brain.Time-lastInput<3);
             if(listen&&(brain.Friend==Companion.Whale&&!brain.ImageBody||brain.SkinUsesRig)){
                 var screen=Screen.FromPoint(pos).Bounds;
                 bool left=outside&&(buttons&MouseButtons.Left)!=0;
@@ -194,7 +197,7 @@ namespace Tuanli
             if(surface.Present(Handle,Location))failures=0;
             else if(++failures==3)Notice("暂时无法更新透明窗口，请检查显示设置。");
             SyncSpeech();
-            double interval=brain.Party?1.0/36:brain.State==Mood.Sleep?.083:brain.Stride==0&&brain.State==Mood.Idle&&brain.Time>activeUntil&&!brain.Talking&&brain.CurrentFace==Affect.Neutral?.055:1.0/60;
+            double interval=brain.Party?1.0/36:brain.State==Mood.Sleep?.083:brain.Stride==0&&!brain.Settling&&brain.State==Mood.Idle&&brain.Time>activeUntil&&!brain.Talking&&brain.CurrentFace==Affect.Neutral?.055:1.0/60;
             FastClock(interval<.03&&Visible);
             renderAt=renderAt>0&&renderAt<=brain.Time+.002?Math.Max(brain.Time,renderAt+interval):brain.Time+interval;
         }
@@ -309,6 +312,7 @@ namespace Tuanli
                 CancelOpening();brain.EndActivity();
             }
             if(action=="poses"){EditSkin();return;}
+            if(action=="diary"){EditDiary();return;}
             if(action=="character"){EditCharacter();return;}
             if(action=="chat"){OpenChat();return;}
             bool reopen=action=="friend"&&Chatting;

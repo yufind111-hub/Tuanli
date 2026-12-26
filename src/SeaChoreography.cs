@@ -58,29 +58,31 @@ namespace Tuanli {
             Arc("1A1832",2.3f,427,476,430,490,442,501,456,503);
             End(elbow);End(s);
         }
-        void SeaActionArm(Brain b,bool right,float time,float t,float strength,float stride,bool travel,float jump){
+        void SeaActionArm(Brain b,bool right,float time,float t,float strength,float stride,bool travel,float jump,Footfall step){
             float side=right?1:-1;
             bool five=b.State==Mood.Five&&b.PawSide==side;
             bool wave=five||b.State==Mood.Happy||b.Party||b.State==Mood.Stretch||b.State==Mood.Wake;
             float shoulder=0,fore=0,wrist=0,spark=0;
             float open=0;
-            if(travel){
-                float gait=side*stride;
-                float activity=(1-b.Rest)*(1-b.Airborne);
-                shoulder=(22+gait*13)*activity;
-                fore=(-39+gait*17)*activity;
-                // Give the rear wrist enough lateral clearance to swing
-                // out beside the hem before it tucks behind the next fold.
-                if(!right){
-                    shoulder=(5+gait*10)*activity;
-                    fore=(-64+gait*20)*activity;
-                }
-                wrist=-5*gait;
-                if(b.Climb!=0){
-                    float reach=(1+gait)*.5f;
-                    shoulder=-25-48*reach;fore=-124-96*reach;
-                    open=reach;
-                }
+            if(travel&&b.Climb!=0){
+                float reach=(1+side*stride)*.5f;
+                shoulder=-25-48*reach;fore=-124-96*reach;
+                wrist=-5*side*stride;open=reach;
+            }else if(travel){
+                float activity=b.Steps.Weight;
+                // The far sleeve is mirrored by SeaSleeve. Convert from the SAME
+                // screen coordinates as the ankle to each local shoulder space.
+                float outward=side*(.78f*step.ArmX+.22f*step.Wrist);
+                float up=step.ArmUp;
+                // Project the forward hand up and in front of the apron. Solve
+                // in the sleeve's bind space so both bone lengths stay fixed.
+                float upper,lower;
+                var wristPoint=new PointF((right?27:35)+outward*30-9*up,(right?119:123)-up*49);
+                RigMotion.Reach(PointF.Empty,new PointF(44,39),new PointF(-5,87),wristPoint,1,out upper,out lower);
+                shoulder=upper*57.29578f*activity;
+                fore=(upper+lower)*57.29578f*activity;
+                wrist=6*side*step.Wrist;
+
             }else if(wave){
                 // Release the waist first. Swing the forearm along the
                 // outside of the silhouette before opening beside the face.
@@ -127,28 +129,19 @@ namespace Tuanli {
             float settle=Curve((t-.897f)/.055f)*Curve((1-t)/.048f);
             return 16*prep+18*first+14*last-3*settle;
         }
-        // One full cycle is two steps. In the stance interval cancel the
-        // floor speed from Physics.Step in the whale's 768-pixel art space.
-        const float SeaPeriod=.506f;
-        void SeaFoot(bool right,float cycle,float weight,float heading,float airborne){
-            float u=cycle+(right?0:.5f);
-            u-=(float)Math.Floor(u);
-            float swing=Clamp((u-.5f)*2);
-            float advance=1-4*u+2*Curve(swing);
-            float height=Sin(Math.PI*swing);
-            height*=height;
-            float dx=advance*heading*(440*.40f/(.214f*2))*SeaPeriod*.25f;
-            float sweep=-dx*.305f*weight+(right?-6:6)*airborne;
-            float turn=heading*height*(7+16*Sin(2*Math.PI*swing))*weight;
+        // Keep shoe contact independent of shoulder roll, breathing and hair.
+        void SeaFoot(bool right,Footfall step,float weight,float airborne){
+            float dx=step.X/(2*SeaStandingScale)+(right?1:-1)*4*weight;
+            float sweep=-dx*.34f+(right?-6:6)*airborne;
             float rad=sweep*.017453293f;
             float sa=Sin(rad),ca=(float)Math.Cos(rad)-1;
             float ax=right?13:-10,ay=right?90:87;
             // Solve the rigid hip offset at the ankle. Counter-rotate the
             // shoe on the support leg to keep both heels at constant height.
-            float x=dx*weight-(ax*ca-ay*sa)*(1-airborne);
-            float rise=(height*(right?26:29)+(right?0:-18))*weight+ax*sa+ay*ca+airborne*(right?7:16);
+            float x=dx-(ax*ca-ay*sa)*(1-airborne);
+            float rise=step.Lift*(right?30:33)-(right?0:18)*weight+ax*sa+ay*ca+airborne*(right?7:16);
             var state=At(x,0);
-            SeaLeg(right,sweep,rise,turn-sweep);
+            SeaLeg(right,sweep,rise,step.Pitch-sweep);
             End(state);
         }
         // Pose in the sprite's original coordinate system. The grounded feet
@@ -157,12 +150,13 @@ namespace Tuanli {
             var original=At(0,0,0,2,2);
             g.InterpolationMode=InterpolationMode.HighQualityBicubic;
             bool climb=travel&&b.Climb!=0;
-            float stride=travel?(1-b.Rest)*(1-b.Airborne):0;
-            float turns=(float)(b.Time/SeaPeriod%1);
+            var steps=travel?b.Steps:new WalkCycle();
+            float stride=steps.Weight;
+            float turns=travel?(float)b.WalkPhase:0;
             float cycle=climb?time*11:turns*(float)(2*Math.PI);
-            float phase=climb?Sin(cycle)*stride:Sin(cycle+Math.PI*.5)*stride;
+            float phase=climb?Sin(cycle)*stride:travel?steps.Twist:0;
             float swing=climb?Sin(cycle+Math.PI*.5)*stride:Sin(cycle)*stride;
-            float armBeat=climb?phase:Sin(cycle+Math.PI*.5-.29)*stride*Math.Sign(b.Stride);
+            bool walking=travel&&!climb;
             float tired=travel?b.Rest:(float)b.Drowsiness;
             float inhale=Sin(time*(tired>.5?1.96:3.4));
             float jump=SeaJump(b.State,t);
@@ -173,13 +167,23 @@ namespace Tuanli {
             float excitement=fx.Heart+fx.Smile+fx.Heat+fx.Drool;
             roll+=excitement*4*Sin(time*7.4)-fx.Tear*4;
             flick+=excitement*6*Sin(time*7.4-.85)-fx.Tear*6;
-            SeaFluke(roll,flick);
+            if(walking){roll-=2.8f*steps.Sway;flick+=3.4f*steps.Twist;}
+            float turn=walking?steps.BodyTurn:0;
+            float yaw=walking?steps.HeadTurn:0;
+            // The tail trails behind the pelvis and passes behind the dress
+            // during a turn, independently of the face and accessories.
+            float tailSpan=1-2*Math.Max(0,turn);
+            if(Math.Abs(tailSpan)>.035f){
+                var fluke=At(380,598+(walking?lift*.55f:0),0,tailSpan,1);
+                g.TranslateTransform(-380,-598);
+                SeaFluke(roll,flick);End(fluke);
+            }
             float rise=climb?47:29;
             for(int i=0;i<2;i++){
                 bool right=i==1;
                 float side=right?1:-1;
-                if(travel&&!climb){
-                    SeaFoot(right,turns,stride,Math.Sign(b.Stride),b.Airborne);
+                if(walking){
+                    SeaFoot(right,right?steps.Right:steps.Left,stride,b.Airborne);
                     continue;
                 }
                 float flight=Math.Max(0,swing*side);
@@ -191,11 +195,14 @@ namespace Tuanli {
                 step+=stride*((right?22:-25)*Sin(rad)+(right?155:136)*((float)Math.Cos(rad)-1));
                 SeaLeg(right,sweep,step,toe);
             }
-            float bounce=4*inhale-7*swing*swing+lift+13*tired;
+            float bounce=(4-3*stride)*inhale-(walking?0:7*swing*swing)+lift+13*tired;
             if(b.State==Mood.Happy)bounce=SeaCompression(t)-2*jump+2*inhale;
-            if(travel&&!climb)lean=1.8f*phase+1.3f*stride*Math.Sign(b.Stride)-b.Rest*look*3;
-            var body=SeaHinge(377,587,lean,phase*4,bounce);
+            if(walking){
+                lean=steps.ParamBodyAngleZ;
+            }
+            var body=SeaHinge(377,587,lean,walking?steps.Sway*7:phase*4,bounce);
             float nod=look*4+1.35f*Sin(time*2.6-.6)-tired*10-2*phase;
+            if(walking)nod+=1.3f*phase-.55f*steps.Sway-3.4f*yaw;
             if(b.State==Mood.Happy)nod+=.22f*SeaCompression(Math.Max(0,t-.025f))-jump*3;
             if(b.PersonalPose==6)nod+=v*(4+3*Sin(t*12));
             if(b.PersonalPose==2)nod+=v*6;
@@ -204,23 +211,35 @@ namespace Tuanli {
             if(b.State==Mood.Five)nod-=b.PawSide*5*v;
             if(b.State==Mood.Tail)nod+=v*8;
             float drag=Sin(time*2.3-.6)*1.3f+phase*3.5f-lean*.35f+3*jump;
+            // Keep the roots under the head. Only the hair tips lag the turn.
+            var locks=At(380+27*yaw,312,0,1-.089f*Math.Abs(yaw),1);
+            using(var trail=new Matrix(1,0,-.15f*yaw,1,0,0))g.MultiplyTransform(trail);
+            g.TranslateTransform(-380,-312);
             SeaHair(nod*.6f+drag);
-            // The far (screen-left) arm wraps behind the sash and skirt.
-            // Its moving silhouette emerges naturally as the elbow opens.
-            SeaActionArm(b,false,time,t,v,armBeat,travel,jump);
+            End(locks);
+            var chest=At(377+turn*15,465,0,1-.138f*Math.Abs(turn),1);
+            g.TranslateTransform(-377,-465);
+            // Walking brings the far cuff in front of the apron. Other actions
+            // keep it behind the sash. Keep the draw order stable for the cycle.
+            if(!walking)SeaActionArm(b,false,time,t,v,phase,travel,jump,steps.Left);
             SeaBodice();
             SeaSkirt(-lean*.45f+phase*4+Sin(cycle-.8)*stride*1.6f+2*jump);
+            if(walking)SeaActionArm(b,false,time,t,v,phase,true,jump,steps.Left);
             bool raised=b.State==Mood.Happy||b.State==Mood.Five||b.State==Mood.Stretch||b.State==Mood.Wake||b.Party||climb;
             if(!raised){
 
-                SeaActionArm(b,true,time,t,v,armBeat,travel,jump);
+                SeaActionArm(b,true,time,t,v,phase,travel,jump,steps.Right);
             }
+            End(chest);
             float fins=Sin(time*3.2)*2+tap*Sin(t*19)*11-tired*8;
             float chew=b.State==Mood.Feed?Clamp(1-Math.Abs(t-.38f)*13)+Clamp(1-Math.Abs(t-.56f)*13)+Clamp(1-Math.Abs(t-.74f)*13):0;
-            SeaHead(time,nod,fins,drag*2.1f+4*Sin(time*4.1),tired>.65f,chew);
+            var head=At(380+27*yaw,347,0,1-.089f*Math.Abs(yaw),1);
+            g.TranslateTransform(-380,-347);
+            SeaHead(time,nod,fins,drag*2.1f+4*Sin(time*4.1),tired>.65f,chew,yaw);
+            End(head);
             if(raised){
 
-                SeaActionArm(b,true,time,t,v,armBeat,travel,jump);
+                SeaActionArm(b,true,time,t,v,phase,travel,jump,steps.Right);
             }
             End(body);End(original);
         }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -18,12 +18,12 @@ internal static class SeaMotionTests {
     static readonly string[] Sheets={"fives","tail-walk-keys","jump-sleep-wake"};
     static readonly int[] Pixels=new int[W*H];
     static void Check(bool pass,string what,int frame){
-        if(!pass)throw new Exception("Sea motion "+what+" at frame "+frame);
+        if(!pass){Console.Error.WriteLine("Sea motion "+what+" at frame "+frame);throw new Exception("Sea motion "+what+" at frame "+frame);}
     }
     static void Step(Brain b,int i){
         if(i==24)b.WhaleTouch(110,131);
         if(i==64)b.WhaleTouch(270,131);
-        if(i==104)b.WhaleTouch(300,248);
+        if(i==104)b.WhaleTouch(b.SeaSide?117:300,248);
         if(i==152)b.Stride=1;
         if(i==206)b.Stride=0;
         if(i>=216&&i<=251&&(i-216)%5==0)b.Key();
@@ -141,4 +141,3 @@ internal static class SeaMotionTests {
         Console.WriteLine("Sea motion OK: {0} frames, alpha bounds, both sides, steps, typing, joy, sleep and wake",preview?Frames:Picks.Length);
     }
 }
-

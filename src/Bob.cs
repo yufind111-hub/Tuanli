@@ -165,31 +165,68 @@ namespace Tuanli {
             }
             End(hand);
         }
-        void BobWalk(Brain b,float step,float gx){
+        // A trouser leg spans the moving hip and the boot. Only the shoe
+        // and hem move rigidly, so no straight crop edge can clear the bib.
+        void BobTrouser(float x,float y,float angle,float hip){
+            float a=angle*.017453293f;
+            float c=(float)Math.Cos(a),s=Sin(a);
+            float ankle=x+s*61,hem=y-c*61;
+            float dx=43*c,dy=43*s;
+            using(var cloth=new GraphicsPath())
+            using(var denim=new LinearGradientBrush(new PointF(hip,634),new PointF(ankle,hem+6),ColorOf("496583"),ColorOf("19233C"))){
+                cloth.AddBezier(hip-54,655,hip-54,700,ankle-dx,hem-22,ankle-dx,hem-dy);
+                cloth.AddBezier(ankle-dx,hem-dy,ankle-28,hem+6,ankle+28,hem+6,ankle+dx,hem+dy);
+                cloth.AddBezier(ankle+dx,hem+dy,ankle+dx,hem-22,hip+54,700,hip+54,655);
+                cloth.CloseFigure();
+                g.FillPath(denim,cloth);
+            }
+        }
+        void BobWalk(Brain b,float step,float gx,WalkingFrame frame){
             // Swing legs around the hip under the one-piece torso. Keep the baked floor shadow out.
             var body=At(0,-211,0,.404f,.404f);
             g.TranslateTransform(-322,0);
             for(int s=-1;s<=1;s+=2){
                 float phase=step*s;
                 float hip=s<0?271:375;
-                var leg=At(hip,704-25*Math.Max(0,phase),phase*16);
-                g.TranslateTransform(-hip,-704);
-                const string left="M 175 688 L 323 688 L 323 763 L 313 769 L 316 805 C 308 816 257 827 219 820 C 213 804 222 786 244 776 L 243 766 L 175 756 Z";
-                const string right="M 325 688 L 469 688 L 469 756 L 401 766 L 402 775 C 422 783 434 798 429 818 C 407 826 352 820 332 807 L 334 768 L 325 761 Z";
+                GraphicsState leg;
+                if(b.Climb==0){
+                    var foot=frame.Steps.Side(s);
+                    var at=frame.Place(s,21+18*frame.Weight,0,18,7*b.Airborne);
+                    float x=322+at.X/.404f,y=(211+at.Y)/.404f,angle=foot.Pitch*.62f-frame.Lean;
+                    BobTrouser(x,y,angle,322+s*74+16*frame.Steps.BodyTurn);
+                    leg=At(x,y,angle);
+                    g.TranslateTransform(-hip,-822);
+                    g.SetClip(new Rectangle(148,754,355,75),CombineMode.Intersect);
+                }else{
+                    leg=At(hip,704-25*Math.Max(0,phase),phase*16);
+                    g.TranslateTransform(-hip,-704);
+                }
+                const string left="M 209 673 L 323 673 L 323 763 L 313 769 L 316 805 C 308 816 257 827 219 820 C 213 804 222 786 244 776 L 243 766 C 223 766 225 738 214 720 C 207 706 207 688 209 673 Z";
+                const string right="M 325 673 L 440 673 C 443 695 439 713 432 724 C 422 741 423 764 401 766 L 402 775 C 422 783 434 798 429 818 C 407 826 352 820 332 807 L 334 768 L 325 761 Z";
                 g.SetClip(PathOf(s<0?left:right),CombineMode.Intersect);
                 g.DrawImage(b.Picture,new Rectangle(0,0,688,827));
                 End(leg);
             }
+            float turn=b.Climb==0?frame.Steps.BodyTurn:0;
+            float foreshorten=1-.085f*Math.Abs(turn);
+            g.TranslateTransform(322+turn*16,0);
+            g.ScaleTransform(foreshorten,1);g.TranslateTransform(-322,0);
             BobSuit(b);
-            BobEyes(b,gx,b.Climb==0?0:-.75f,b.Rest*.35f,0);BobPin(b);
+            BobEyes(b,gx*1.18f,b.Climb==0?0:-.75f,b.Rest*.35f,0);BobPin(b);
             End(body);
-            torso=new Pose{X=0,Y=-211+.404f*320,Width=.404f,Height=.404f,Angle=0};
+            torso=new Pose{X=6.464f*turn,Y=-211+.404f*320,Width=.404f*foreshorten,Height=.404f,Angle=0};
             for(int s=-1;s<=1;s+=2){
                 float phase=step*s;
                 bool grip=s==b.Climb;
                 float raise=grip?1:b.Airborne;
                 float x=s*(93+phase*18+26*raise-40*b.Rest);
                 float y=27-phase*15-57*raise-29*b.Rest;
+                if(b.Climb==0){
+                    var hand=frame.Steps.Side(s);
+                    x=s*(83+26*raise-40*b.Rest)+hand.ArmX*28-11*turn;
+                    y=34-31*hand.ArmUp-57*raise-29*b.Rest;
+                    phase=-hand.Wrist;
+                }
                 BobArm(s,x,y,raise,.91f,grip?18*s:phase*17,grip||b.Airborne>.52f);
             }
         }

@@ -40,6 +40,30 @@ namespace Tuanli {
                     (m.Day==today&&Regex.IsMatch(input,"今天|提醒|安排|计划|事情")?3:0)})
                 .Where(x=>x.Rank>0).OrderByDescending(x=>x.Rank*15+x.Note.Weight*3+x.Note.Clarity(now)/10+(x.Note.Pin?12:0)).Select(x=>x.Note);
         }
+        // One hop only. Build links from the caller's already permission-filtered
+        // set. Never revive superseded, private or faded cards through a link.
+        internal static IEnumerable<Memo> Neighbors(List<Memo> notes,Memo seed,DateTime now){
+            if(seed.Private||seed.Clarity(now)<50)yield break;
+            var terms=Terms(seed.Text);
+            foreach(var other in notes.Where(m=>m!=seed&&!m.Private&&m.Clarity(now)>=50)
+                .Select(m=>new{Item=m,Common=Terms(m.Text).Intersect(terms).Count()})
+                .Where(pair=>pair.Common>0).OrderByDescending(x=>x.Common).ThenByDescending(x=>x.Item.Weight))
+                yield return other.Item;
+        }
+        static HashSet<string> Terms(string text){
+            var result=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach(var word in Regex.Split(text,@"我们|我和你|一起|喜欢|讨厌|偏爱|最爱|今天|明天|昨天|第一次|[我你他她的要去在和了喝吃做会是有很不、，。！\s\d]")){
+                for(int i=1;i<word.Length;i++)result.Add(word.Substring(i-1,2));
+            }
+            return result;
+        }
+        internal static IEnumerable<Memo> Related(List<Memo> notes,string input,DateTime now){
+            var direct=Match(notes,input,now).Take(3).ToList();
+            foreach(var m in direct)yield return m;
+            if(direct.Count==0||direct.Count>=3||direct[0].Kind==0||direct[0].Private)yield break;
+            var next=Neighbors(notes,direct[0],now).FirstOrDefault(m=>!direct.Contains(m)&&m.Kind!=0);
+            if(next!=null)yield return next;
+        }
         static string Recall(CharacterData data,string topic,DateTime now){
             IEnumerable<Memo> found=data.Notes.Where(m=>m.Active(now));
             if(topic=="我叫")found=found.Where(m=>Regex.IsMatch(m.Text,@"^(?:我叫|我的名字|我的昵称|叫我|请叫我)"));

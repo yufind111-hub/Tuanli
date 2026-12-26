@@ -132,25 +132,48 @@ namespace Tuanli {
             }
             End(hand);
         }
-        void PortraitWalk(Brain b,float step,float gx){
-            var pose=new Pose{X=0,Y=-85,Width=.96f,Height=.96f,Angle=0};
+        void PortraitWalk(Brain b,float step,float gx,WalkingFrame frame){
+            float turn=b.Climb==0?frame.Steps.BodyTurn:0;
+            var pose=new Pose{X=10*turn,Y=-85,Width=.96f-.105f*Math.Abs(turn),Height=.96f,Angle=0};
             for(int i=-1;i<=1;i+=2){
                 var hip=pose.AtPoint(i*47,121);
                 float x=hip.X+step*i*14,y=100-Math.Max(0,i*step)*22;
                 float kneeX=hip.X+step*i*7+gx*Math.Max(0,i*step)*10;
+                var limb=frame.Steps.Side(i);
+                if(b.Climb==0){
+                    PointF sole=frame.Place(i,48,12.5f,24,12*b.Airborne);
+                    x=sole.X;y=sole.Y;
+                    kneeX=(hip.X+x)*.5f+gx*(3+limb.Lift*17);
+                }
                 float kneeY=(hip.Y+y)*.5f;
                 Line(Rim,16,hip.X,hip.Y,kneeX,kneeY,x,y);Line(Lemon,10,hip.X,hip.Y,kneeX,kneeY,x,y);
-                Line("FFFCEF",11,x,y-23,x,y);Line("DD523B",3,x-5,y-16,x+5,y-16);
-                E(x+i*5,y,22,11,"302B36",Rim,3);
-                E(x+i*13,y-5,13,10,"302B36");E(x+i*16,y-10,5,2,"A8B2C0");
+                float shin=(float)Math.Atan2(x-kneeX,y-kneeY);
+                var sock=At(x,y,-57.29578f*shin);
+                Line("FFFCEF",11,0,-19,0,0);Line("DD523B",3,-5,-16,5,-16);
+                End(sock);
+                var shoe=At(x,y,b.Climb==0?limb.Pitch-frame.Lean:0);
+                E(i*5,0,22,11,"302B36",Rim,3);
+                E(i*13,-5,13,10,"302B36");E(i*16,-10,5,2,"A8B2C0");
+                End(shoe);
             }
-            PortraitBody(b,pose,gx,0,0,0);
+            if(Math.Abs(turn)>.05f){
+                // Reveal a narrow side plane behind the single head/body outline.
+                var flank=At(-11*turn,pose.Y,0,pose.Width,pose.Height);
+                Box(-101,-129,202,255,10,"EDBC38",Rim,4);
+                Box(-101,66,202,60,6,"95522C",Rim,3);
+                E(-88*turn,-89,6,9,"CC972F");
+                E(-87*turn,3,7,9,"D59931");
+                End(flank);
+            }
+            PortraitBody(b,pose,gx*1.33f,0,0,0);
             for(int i=-1;i<=1;i+=2){
                 PointF target=pose.AtPoint(i*(119+7*step),125+step*i*21);
                 bool grip=b.Climb==i;
+                var hand=frame.Steps.Side(i);
+                if(b.Climb==0)target=pose.AtPoint(i*118+hand.ArmX*33-turn*22,136-36*hand.ArmUp);
                 if(grip)target=pose.AtPoint(i*113,62+step*i*30);
                 target.Y-=62*b.Airborne;
-                Glove(i,target.X,target.Y,grip?1:b.Airborne,.83f,grip?i*22:i*52,grip||b.Airborne>.55f);
+                Glove(i,target.X,target.Y,grip?1:b.Airborne,.83f,grip?i*22:i*52-(b.Climb==0?hand.Wrist*19:0),grip||b.Airborne>.55f);
             }
         }
     }

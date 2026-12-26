@@ -38,12 +38,38 @@ namespace Tuanli {
                 for(int j=0;j<lines.Length;j++)g.DrawString(lines[j],font,B(Ink),220-w/2+17,14+j*27,fmt);
             }
         }
-        void Travel(Brain b,float time,float gx,float gy){
+        // Body bob and roll belong to the pelvis, never to the planted shoe.
+        // Invert just that moving frame to place contacts on the ground line.
+        struct WalkingFrame {
+            internal WalkCycle Steps;
+            internal float Lean,Weight;
+            readonly float originY,c,s;
+            internal WalkingFrame(Brain b,WalkCycle steps,float y,float lean){
+                Steps=steps;Weight=steps.Weight;
+                Lean=lean;originY=y;
+                double rad=lean*(Math.PI/180);
+                c=(float)Math.Cos(rad);s=(float)Math.Sin(rad);
+            }
+            internal PointF Place(int side,float baseX,float sole,float clearance,float air){
+                Footfall step=Steps.Side(side);
+                float dx=side*baseX+step.X/.92f;
+                float dy=(346-originY)/.92f-sole-clearance*step.Lift-air;
+                return new PointF(c*dx+s*dy,c*dy-s*dx);
+            }
+        }
+        void Travel(Brain b,float time,float gx,float gy,float peak){
             float rest=b.Rest,flip=b.Roll,land=b.ImpactSquash,air=b.Airborne;
             float climbing=Math.Abs(b.Climb);
-            float step=Sin(time*(climbing>0?11:friend==Companion.Bee?13:9))*(1-rest)*(1-.67f*air);
-            float bob=(friend==Companion.Cat?Math.Abs(step)*9:friend==Companion.Bee||friend==Companion.Whale?6+6*Sin(time*4):Math.Abs(step)*4)*(1-rest);
-            float floor=b.Perched?346:361;
+            var steps=b.Steps;
+            float step=steps.Twist;
+            float bob=steps.Elevation(peak);
+            if(climbing>0){
+                step=Sin(time*11)*(1-rest)*(1-.67f*air);
+                bob=(friend==Companion.Cat?Math.Abs(step)*9:friend==Companion.Bee||friend==Companion.Whale?6+6*Sin(time*4):Math.Abs(step)*4)*(1-rest);
+            }
+            // The whale already stands in its idle pose. Keep the same heel
+            // line through entry and release instead of lifting the entire pet.
+            float floor=b.Perched?346:friend==Companion.Whale&&SeaArt.Ready?344:344+17*b.WalkFade;
             if(climbing==0&&air<.95f)E(215,floor,(97+land*21-bob)*(1-air),8*(1-air),"33502D2B");
             if(air>.22f&&flip==0){
                 for(int i=-1;i<=1;i+=2){
@@ -62,7 +88,7 @@ namespace Tuanli {
             float middle=floor-155*sy-tucked*(38+20*land);
             var pose=At(215,middle,flip,sx,sy);
             g.TranslateTransform(-215,-191);
-            WalkPose(b,time,gx,gy,step,bob);
+            WalkPose(b,time,gx,gy,step,bob,steps);
             End(pose);
             if(rest>.8f){
                 float p=time*1.25f-(float)Math.Floor(time*1.25f);
@@ -70,33 +96,43 @@ namespace Tuanli {
                 Star(355,90+6*Sin(time*3),.48f+.1f*Sin(time*3),"FFDC88");
             }
         }
-        void WalkPose(Brain b,float time,float gx,float gy,float step,float bob){
+        void WalkPose(Brain b,float time,float gx,float gy,float step,float bob,WalkCycle steps){
             float lean=b.Climb*9+step*2.2f-b.Rest*gx*3;
-            if(friend==Companion.Whale&&SeaArt.Ready){SeaWalk(b,time,lean);return;}
+            if(friend==Companion.Whale&&SeaArt.Ready){SeaWalk(b,time,lean,b.Climb==0?bob:0);return;}
             if(b.Rest>0)gx*=1-b.Rest*.8f;
             if(b.Climb!=0)gy=-.85f;
             float offset=bobPair!=null?10:square?0:-6;
+            bool ground=b.Climb==0;
+            if(ground)lean=steps.ParamBodyAngleZ;
+            var frame=new WalkingFrame(b,steps,244-bob-offset,lean);
             var walker=At(215,244-bob-offset,lean,.92f,.92f);
-            if(bobPair!=null){BobWalk(b,step,gx);End(walker);return;}
-            if(square){PortraitWalk(b,step,gx);End(walker);return;}
-            if(friend==Companion.Cat||friend==Companion.Whale){
+            if(bobPair!=null){BobWalk(b,step,gx,frame);End(walker);return;}
+            if(square){PortraitWalk(b,step,gx,frame);End(walker);return;}
+            float turn=ground?steps.BodyTurn:0,depth=Math.Abs(turn);
+            float span=1-2*Math.Max(0,-turn);
+            if((friend==Companion.Cat||friend==Companion.Whale)&&Math.Abs(span)>.035f){
+                var back=At(0,0,0,span,1);
                 var tail=At(friend==Companion.Whale?-182:-159,-233);
                 if(friend==Companion.Cat)Tail(time,0,step*7);else Flukes(time,0,step*9);
-                End(tail);
+                End(tail);End(back);
             }
             if(friend==Companion.Bee){var wings=At(-210,-235);Wings(time,0,step*9,.7f,0);End(wings);}
             bool bee=friend==Companion.Bee,sea=friend==Companion.Whale;
             string color=bee?Gold:sea?Sea:Orange;
-            E(0,16,76,69,color,Ink,5);E(0,36,48,42,sea?Foam:White);
+            E(0,16,76-5*depth,69,color,Ink,5);E(turn*15,36,48-5*depth,42,sea?Foam:White);
             for(int side=-1;side<=1;side+=2){
+                var limb=steps.Side(side);
                 float foot=side*step;
                 if(!sea){
                     float x=side*(40+b.Rest*14)+foot*15+b.Climb*24,y=80-Math.Max(0,foot)*23-14*b.Airborne;
-                    if(b.Climb==side)y-=20+12*foot;
+                    if(ground){
+                        PointF sole=frame.Place(side,52+6*steps.Weight,20.2f,23,14*b.Airborne);
+                        x=sole.X;y=sole.Y;
+                    }else if(b.Climb==side)y-=20+12*foot;
                     Arc(Ink,36,side*31,64,side*35,65,x,65,x,y);
                     Arc(color,29,side*31,64,side*35,65,x,65,x,y);
                     E(side*31,57,18,13,color);
-                    var boot=At(x,y,foot*14);
+                    var boot=At(x,y,ground?limb.Pitch-lean:foot*14);
                     E(0,0,26,18,bee?Cocoa:White,Ink,4.5f);
                     if(!bee)for(int k=-1;k<=1;k+=2)Arc(Ink,2.6f,k*8,16,k*8,13,k*7,10,k*7,9);
                     else Arc("B77845",3,-14,-6,-9,-11,2,-12,5,-11);
@@ -104,19 +140,23 @@ namespace Tuanli {
                 }
                 bool grasp=b.Climb==side;
                 float reach=grasp?side*101:side*(64+b.Airborne*23),tip=grasp?-3+foot*28:24+foot*21-39*b.Airborne;
-                if(grasp||b.Airborne>0){
+                if(ground){
+                    reach+=20*limb.ArmX-6*turn;
+                    tip=38-17*limb.ArmUp-39*b.Airborne;
+                }
+                if(ground||grasp||b.Airborne>0){
                     Line(Ink,31,side*49,23,reach,tip);Line(color,23,side*49,23,reach,tip);
                 }
-                var hand=At(reach,tip,grasp?side*26:-side*22+foot*28);
-                E(0,0,21,32,bee?Cocoa:sea?Sea:White,Ink,4.7f);
+                var hand=At(reach,tip,grasp?side*26:-side*22+(ground?-limb.Wrist*20:foot*28));
+                E(0,0,21,ground?28:32,bee?Cocoa:sea?Sea:White,Ink,4.7f);
                 if(sea)Arc("99E3FF",4,-12,-10,-11,-22,-3,-25,2,-23);
                 End(hand);
             }
             Box(-54,-12,108,24,12,Accent,Ink,4);
-            var bell=At(4*step,13,12*step,.59f,.59f);Accessory(0,0);End(bell);
-            var face=At(5*gx,-81,step*3);
+            var bell=At(4*step+16*turn,13,12*step,.59f,.59f);Accessory(0,0);End(bell);
+            var face=At(ground?14*gx:5*gx,-81,ground?.55f*gx-.7f*step:step*3,1-.082f*depth,1);
             if(b.Picture!=null)PictureHead(b.Picture,time);
-            else Face(b.State,gx,gy,Math.Max((float)b.Blink,b.Rest),(float)b.Progress,Env(b.Progress),time,0,0);
+            else Face(b.State,ground?gx*1.45f:gx,gy,Math.Max((float)b.Blink,b.Rest),(float)b.Progress,Env(b.Progress),time,0,0);
             End(face);End(walker);
         }
         void Fur(float time){

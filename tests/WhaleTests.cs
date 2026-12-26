@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.IO;
 using Tuanli;
@@ -22,7 +22,9 @@ class WhaleTests {
             b.Mouse(false);Check(!b.WhaleTyping,"cursor motion");
             b.Key();b.Tick(.07);Check(b.WhaleTyping,"working");
             b.Tick(2.5);Check(!b.WhaleTyping,"return to idle");
-            b.WhaleTouch(300,248);Check(b.State==Mood.Tail,"right fluke");
+            Check(b.SeaSide,"new whale is the built-in resting pose");
+            b.WhaleTouch(117,248);Check(b.State==Mood.Tail,"right-facing fluke on left");
+            b.Tick(2);b.SeaHeading=-1;b.WhaleTouch(300,248);Check(b.State==Mood.Tail,"left-facing fluke on right");
             b.Tick(2);b.WhaleTouch(110,131);Check(b.State==Mood.Five && b.PawSide<0,"left fin");
         }
         using(var art=new CatArt())
@@ -41,8 +43,8 @@ class WhaleTests {
                 }
                 if(i!=5)art.Frame(g,440,374,b,0,0);
                 if(i==0){
-                    Check(frame.GetPixel(180,145).A>220 && frame.GetPixel(311,236).A>220,"face and whale tail");
-                    Check(frame.GetPixel(70,220).A<5 && frame.GetPixel(190,317).A<5,"no old fins, keyboard or paper");
+                    Check(frame.GetPixel(180,145).A>220 && frame.GetPixel(110,236).A>220,"face and whale tail");
+                    Check(frame.GetPixel(70,220).A<5 && frame.GetPixel(311,236).A<5,"no old fins, keyboard or paper");
                 }
                 if(i==1)Check(frame.GetPixel(307,287).A>220 && frame.GetPixel(180,310).A>220 && frame.GetPixel(307,322).A<10 && frame.GetPixel(190,107).A>220,"desk");
                 if(i==5)Check(frame.GetPixel(220,175).A>220 && frame.GetPixel(99,56).A<10,"avatar");
@@ -56,4 +58,3 @@ class WhaleTests {
         Console.WriteLine("Whale standing, typing, travel, feeding, napping, avatar, transparency and touch checks passed");
     }
 }
-

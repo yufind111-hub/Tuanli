@@ -33,7 +33,7 @@ namespace Tuanli {
 
         // Each mask is in the original drawing's head space. Eye whites and
         // irises are clipped together before drawing the upper lash and brow.
-        void WhaleEye(bool desk,int side,float shut,float smile){
+        void WhaleEye(bool desk,int side,float shut,float smile,float yaw){
             bool l=side<0;
             float cx=desk?(l?554:710):(l?643:850);
             float cy=desk?483:(l?551:562);
@@ -55,6 +55,10 @@ namespace Tuanli {
                 if(l)Line("FFF5EE",7,639,452,680,484);
                 else Line("FFF5EE",7,795,488,840,464);
             }
+            // The skin wash covers the original eye. Turn the gaze and
+            // foreshorten the far eye without moving the mask into the hair.
+            cx+=17*yaw;
+            rx*=1-.17f*Math.Max(0,side*yaw);
             var local=At(cx,cy,side*(desk?-4:5),side*rx,ry);
             float d=1-shut;
             float offset=fx.Slant*18*d;
@@ -110,13 +114,14 @@ namespace Tuanli {
                 End(blush);
             }
         }
-        void WhaleFace(bool desk,bool sleeping,float chew){
+        void WhaleFace(bool desk,bool sleeping,float chew,float yaw=0){
             float lid=sleeping?1:Math.Max(blinkNow,fx.Lid);
-            WhaleEye(desk,-1,lid,fx.Smile);
-            WhaleEye(desk,1,lid,fx.Smile);
+            WhaleEye(desk,-1,lid,fx.Smile,yaw);
+            WhaleEye(desk,1,lid,fx.Smile,yaw);
             var mouth=At(desk?632:723,desk?548:640,0,desk?.85f:1,desk?.82f:1);
             using(var wash=new LinearGradientBrush(new Point(0,-40),new Point(0,37),ColorOf(desk?"FFEFE7":"FFF5F0"),ColorOf(desk?"FFEBE1":"FFF5EE")))
                 g.FillEllipse(wash,-37,-36,74,72);
+            g.TranslateTransform(26*yaw,0);
             float gap=sleeping?0:speaking?lips*26:fx.Gap*(1-chew);
             float width=sleeping?18:speaking?17+8*lips+6*fx.Smile:fx.Width;
             float curl=sleeping?8:fx.Curl*(speaking?.56f:1);

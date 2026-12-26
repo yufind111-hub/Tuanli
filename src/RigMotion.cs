@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 
 namespace Tuanli {
@@ -85,13 +85,17 @@ namespace Tuanli {
             angles[2+2*j]=a;angles[3+2*j]=b;
             angles[10+j]=-.68f*(a+b)+.12f*tap;
         }
-        internal void Sample(Rig rig,float w,float h,double time,int action,RigLayers layers,Brain input){
+        internal void Sample(Rig rig,float w,float h,double time,int action,RigLayers layers,Brain input,float crouch=0,float stageHeight=0){
             for(int i=0;i<p.Length;i++)p[i]=rig.At(i,w,h);
             Array.Clear(angles,0,angles.Length);
             var hip=new PointF((p[7].X+p[10].X)*.5f,(p[7].Y+p[10].Y)*.5f);
             bool split=layers!=null;
             float k=rig.Strength*.01f;
-            float breath=Wave(time*2.65),beat=Wave(time*Math.PI*2),stride=Wave(time*6.8);
+            float breath=Wave(time*2.65),beat=Wave(time*Math.PI*2);
+            // The compositor mirrors the whole rig for leftward travel.
+            bool liveWalk=input!=null&&(input.Stride!=0||input.Settling);
+            var cycle=action==3?new WalkCycle(liveWalk?input.WalkPhase:time/Gait.For(Temper.Guest).Seconds,1,1,
+                liveWalk?input.Steps.Weight:1):new WalkCycle();
             float dx=0,dy=0;
             float bow=action==8?Smooth((.5-.5*Math.Cos(3.14*time))/.84):0;
             double phase=time%3;
@@ -104,17 +108,28 @@ namespace Tuanli {
                 Bone[15].X=w*.014f*(input==null?reach*Wave(phase*4):input.DeskMouseX);
                 Bone[15].Y=h*.006f*(input==null?reach*Wave(phase*6):input.DeskMouseY)+h*.004f*press;
             }
-            angles[0]=k*(action==6?beat*.105f:action==3?stride*.032f:action==8?.052f*bow:
+            angles[0]=k*(action==6?beat*.105f:action==3?cycle.Sway*.019f-cycle.Twist*.009f:action==8?.052f*bow:
                           action==7?.034f:Desk?.025f*reach:breath*.008f);
             angles[1]=k*(action==6?-.145f*Wave(time*6.28-.48):action==8?bow*.075f:
                          action==7?.075f:action==2?-.065f:breath*.025f);
             if(action==6)dx=w*.041f*beat*k;
             if(action==5)dy=-h*k*.046f*Math.Max(0,beat);
             if(action==8)dy=h*.009f*k*bow;
-            if(action==3)dy=-h*.008f*k*Math.Abs(stride);
+            if(action==3){
+                dx=h*.006f*k*cycle.Sway;
+                dy=h*k*(split?.007f-.005f*cycle.Bob:.003f-.003f*cycle.Bob);
+                if(stageHeight>0){
+                    // Whole-body mirror is applied later. Undo that mirror for
+                    // the lean, then solve ankles in the unrotated stage.
+                    angles[0]=input.Steps.ParamBodyAngleZ*input.Steps.Heading*.017453293f;
+                    dy=h*Math.Min(.052f,crouch+.007f*cycle.Weight);
+                }
+                angles[1]+=.026f*cycle.HeadTurn-angles[0]*.64f;
+            }
             Bone[0]=BoneTransform.Rotate(hip,angles[0]);Bone[0].X+=dx;Bone[0].Y+=dy;
             for(int j=0;j<2;j++){
                 int side=j==0?-1:1;
+                var foot=cycle.Side(side);
                 float arm=-side*.024f*breath,fore=side*.017f*breath;
                 if(action==2&&j==1){
                     arm=split?-1.13f+.10f*beat:-.145f;
@@ -123,8 +138,9 @@ namespace Tuanli {
                 }else if(action==7&&j==1){
                     arm=split?-1.04f:-.20f;fore=split?-.56f-.045f*breath:-.15f;
                 }else if(action==3){
-                    arm=-side*stride*(split?.36f:.13f);
-                    fore=side*(split?.23f:.045f)*Wave(time*6.8-.6);
+                    arm=-foot.ArmX*(split?.25f:.083f);
+                    fore=side*(split?.32f:.055f)*foot.ArmUp-foot.Wrist*(split?.10f:.025f);
+                    angles[10+j]=k*(-fore*.4f+foot.Wrist*.08f);
                 }else if(action==5||action==6){
                     arm=-side*(split?.69f+.37f*beat:.135f+.065f*beat);
                     fore=-side*(split?.63f+.30f*Wave(time*6.28-.5):.17f+.09f*breath);
@@ -133,16 +149,36 @@ namespace Tuanli {
                 else{angles[2+2*j]=k*arm;angles[3+2*j]=k*fore;}
                 float leg=0,knee=0;
                 if(action==3){
-                    // Front-view march: the passing knee opens on its own
-                    // side. Swinging both ankles across the midline clips boots.
-                    float step=Math.Max(0,side*stride);
-                    leg=-side*(split?.39f:.10f)*step;
-                    knee=side*(split?.59f:.15f)*step;
+                    int i=7+j*3;
+                    if(split){
+                        // Keep the planted ankle still as the hip rises. Clamp
+                        // stride to the actual separation of this artist's feet.
+                        var ankle=p[i+2];
+                        float gap=Math.Abs(p[12].X-p[9].X);
+                        float length=Math.Min(.11f*h,gap*.43f);
+                        float spread=Math.Min(.032f*h,gap*.22f);
+                        if(stageHeight>0){
+                            float sole=layers.BootBottom(side>0);
+                            if(sole>ankle.Y)ankle.Y+=(sole-ankle.Y)*.91f;
+                            spread=Math.Min(.033f*h,gap*.22f);
+                            length=Math.Min(gap*(sole>0?.84f:1.13f),Gait.For(input.Nature).Distance*h/stageHeight);
+                        }
+                        var goal=new PointF(ankle.X+length*foot.X+side*spread*cycle.Weight*k,ankle.Y-.044f*h*foot.Lift*k);
+                        Reach(p[i],p[i+1],ankle,Bone[0].Unapply(goal),side,out leg,out knee);
+                    }else{
+                        leg=-foot.X*.34f-side*.095f*foot.Lift;
+                        knee=side*.152f*foot.Lift;
+                    }
                 }
                 if(action==6)leg=side*.11f*beat;
                 if(action==5)knee=side*.18f*Math.Max(0,beat);
                 angles[6+2*j]=leg*k-angles[0];angles[7+2*j]=knee*k;
                 angles[12+j]=-k*(leg+knee);
+                if(action==3&&split){
+                    angles[6+2*j]=leg;
+                    angles[7+2*j]=knee;
+                    angles[12+j]=-(angles[0]+leg+knee)+foot.Pitch*.011f*k;
+                }
             }
             // Blend local angles on real event changes. Interpolating final
             // points would shorten bones; scrubbing the editor stays deterministic.
@@ -157,6 +193,7 @@ namespace Tuanli {
             previousTime=time;before=input==null?-1:action;oldX=dx;oldY=dy;Array.Copy(angles,last,last.Length);
             Bone[0]=BoneTransform.Rotate(hip,angles[0]);Bone[0].X+=dx;Bone[0].Y+=dy;
             Bone[1]=Bone[0].Child(p[0],angles[1]);
+            if(stageHeight>0)Bone[1].X+=.035f*w*input.Steps.HeadTurn*input.Steps.Heading;
             if(action==8)Bone[1].Y+=h*k*bow*(split?.047f:.016f);
             for(int j=0;j<4;j++){
                 int i=1+j*3,n=2+j*2;

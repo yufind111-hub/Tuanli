@@ -310,7 +310,8 @@ namespace Tuanli {
             }
             TextAt("每 7 天一轮，漏签后从第 1 天开始。",464,280,12,subtle);
             Box(442,312,399,266,18,tile,rule);
-            TextAt("陪伴日记",464,344,17,ink,true);
+            TextAt("互动记录",464,344,17,ink,true);
+            Button(556,328,117,32,"心情日记",()=>send("diary",0),true);
             const int rows=5;
             int pages=Math.Max(1,(book.Journal.Count+rows-1)/rows);
             history=Math.Min(history,pages-1);
@@ -334,7 +335,7 @@ namespace Tuanli {
         }
         void Options(){
             TextAt("偏好设置",28,113,22,ink,true);
-            TextAt("团栗  5.0.0",730,113,14,subtle);
+            TextAt("团栗  6.0.0",730,113,14,subtle);
             Box(27,148,397,431,18,tile,rule);
             Box(442,148,398,431,18,tile,rule);
             Toggle(55,185,"深色模式",book.Dark,"dark");

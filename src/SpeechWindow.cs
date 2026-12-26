@@ -156,7 +156,19 @@ namespace Tuanli {
             }
             // Keep other idle events from replacing unread pages.
             b.MessageUntil=now+Card.Reader.Remaining+Math.Max(0,Card.Reader.Text.Pages.Count-lastPage-1)*4.5+.35;
-            if(!Visible){Show(pet);drawn=-1;}
+            if(!Visible){
+                Form prior=null;
+                foreach(Form open in Application.OpenForms)
+                    if(open.ContainsFocus){prior=open;break;}
+                Show(pet);
+                // Some window managers still activate an owned layered form
+                // on first show. Restore only the focus this form took.
+                if(ContainsFocus&&prior!=null&&prior!=this&&prior.Visible&&!prior.IsDisposed){
+                    if(prior.ActiveControl!=null)prior.ActiveControl.Focus();
+                    else prior.Focus();
+                }
+                drawn=-1;
+            }
             return Render();
         }
         bool Render(){

@@ -163,7 +163,8 @@ namespace Tuanli {
             bool seen=CharacterMemory.Refresh(c,input,now);
             c.Experience(Persona.Feeling(Persona.Match(input,c.Name,false),CharacterData.Sense(input)),now,true);
             c.Listen(input,now);
-            if(seen||c.Feel||c.TopicClosedAt!=Data.TopicClosedAt||c.Concern!=Data.Concern)TryUpdate(c);
+            c.JournalChat(input,now);
+            if(c.Tracking||seen||c.Feel||c.TopicClosedAt!=Data.TopicClosedAt||c.Concern!=Data.Concern)TryUpdate(c);
         }
     }
 }

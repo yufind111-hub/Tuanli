@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Collections.Generic;
@@ -19,6 +19,7 @@ namespace Tuanli
             foreach(var v in colors.Values) v.Dispose();
             foreach(var piece in seaParts.Values)piece.Dispose();
             seaParts.Clear();
+            if(tide!=null){tide.Dispose();tide=null;}
             if(deskRig!=null){deskRig.Dispose();deskRig=null;}
             paths.Clear(); colors.Clear();
         }

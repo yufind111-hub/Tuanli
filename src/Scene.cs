@@ -54,8 +54,9 @@ namespace Tuanli
                 float z=b.SceneScale;
                 g.TranslateTransform(215*(1-z),346*(1-z));g.ScaleTransform(z,z);
             }
+            float peak=WalkCycle.Peak(w);
             if(b.ImageBody){
-                PoseRenderer.Paint(g,b);
+                PoseRenderer.Paint(g,b,peak);
                 float pulse=b.Sleeping?1:Env(t);
                 if(b.Playing){SparkRing((float)b.ContactX,222,(float)b.Contact,40);Yarn(b);}
                 if(b.State==Mood.Five&&!b.Party)SparkRing(304,125,t*1.34f-.21f,42);
@@ -67,8 +68,8 @@ namespace Tuanli
                 else{if(b.ShowHat&&b.State!=Mood.Drag&&!b.Playing)DeskHoliday(b);DailyArt(b);Bubble(b);}
                 End(scene);return;
             }
-            if(b.Stride!=0&&b.State==Mood.Idle){
-                Travel(b,time,b.Stride,cursorY);
+            if((b.Stride!=0||b.Settling)&&b.State==Mood.Idle){
+                Travel(b,time,b.Climb==0?b.Steps.HeadTurn:b.Stride,cursorY,peak);
                 End(content);Bubble(b);End(scene);return;
             }
             Mood m=b.State;

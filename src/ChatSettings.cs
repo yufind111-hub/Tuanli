@@ -21,7 +21,7 @@ namespace Tuanli {
         int mode;
         bool pending,discarding;
         static readonly Color Ink=Color.FromArgb(65,52,45),Teal=Color.FromArgb(31,119,104);
-        internal ChatSettings(ChatOptions options,OfflineLibrary library,ChatProfile profile){
+        internal ChatSettings(ChatOptions options,OfflineLibrary library,ChatProfile profile,Action<Form> voiceSettings=null){
             settings=options;original=options.Copy();this.library=library;this.profile=profile;
             Text="团栗 · 聊天设置";ShowInTaskbar=false;
             FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=MinimizeBox=false;
@@ -30,6 +30,11 @@ namespace Tuanli {
             AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
             ClientSize=new Size(438,448);BackColor=Color.FromArgb(255,251,244);ForeColor=Ink;
             LabelAt("选择对话服务",22,18,260,29).Font=new Font(Font.FontFamily,13,FontStyle.Bold);
+            if(voiceSettings!=null){
+                var speech=ButtonAt("AI 语音设置",287,Color.FromArgb(220,242,234),Teal);
+                speech.Name="voiceSettings";speech.SetBounds(285,13,129,33);
+                speech.Click+=delegate{voiceSettings(this);};
+            }
             modes.DropDownStyle=ComboBoxStyle.DropDownList;
             modes.Items.AddRange(new string[]{"本机离线    ·    在这台电脑上聊天","Open-LLM-VTuber    ·    本机服务","兼容 OpenAI 的聊天接口"});
             modes.Name="service";modes.AccessibleName="对话服务";modes.SetBounds(24,57,390,32);Controls.Add(modes);

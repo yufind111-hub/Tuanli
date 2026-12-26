@@ -48,9 +48,9 @@ namespace Tuanli {
             if(p==null)return "idle";
             if(b.Sleeping)return p.Has("lie")?"lie":p.Has("prone")?"prone":p.Has("blink")?"blink":"idle";
             if(b.Party)return p.Has("happy")&&b.HolidayJoy?"happy":p.Has("wave")?"wave":"idle";
-            if(b.Stride!=0&&b.State==Mood.Idle){
+            if((b.Stride!=0||b.Settling)&&b.State==Mood.Idle){
                 if(b.Rest>.65f&&p.Has("sit"))return "sit";
-                if(p.Has("walk1")&&p.Has("walk2"))return (int)(b.Time*5.6)%2==0?"walk1":"walk2";
+                if(p.Has("walk1")&&p.Has("walk2"))return b.WalkPhase<.5?"walk2":"walk1";
                 return "idle";
             }
             switch(b.State){
@@ -97,7 +97,7 @@ namespace Tuanli {
                     if(Supported(p,candidate)){pose=candidate;break;}
                 }
             }
-            if(pose=="walk1"&&p.Has("walk2")&&(int)(seconds*5.6)%2==1)return "walk2";
+            if(pose=="walk1"&&p.Has("walk2")&&WalkCycle.Wrap(seconds/Gait.For(Temper.Guest).Seconds)>=.5)return "walk2";
             if(pose=="idle"&&p.Has("blink")&&seconds%3.7>3.55)return "blink";
             if(pose=="tap"&&p.Has("tap")&&seconds%.85<.29)return "tap";
             var t=seconds%2.2;
@@ -113,7 +113,7 @@ namespace Tuanli {
             else if(skeleton!=null)key="idle";
             Draw(g,area,pack.Frame(key)??pack.Preview,key,pack.Half,0,false,skeleton,seconds,Rig.PreviewAction(seconds),pack.Layers);
         }
-        static RectangleF Draw(Graphics g,RectangleF area,Bitmap image,string key,bool half,float lift,bool reverse,Rig rig=null,double time=0,int action=1,RigLayers layers=null,Brain input=null){
+        static RectangleF Draw(Graphics g,RectangleF area,Bitmap image,string key,bool half,float lift,bool reverse,Rig rig=null,double time=0,int action=1,RigLayers layers=null,Brain input=null,float peak=0){
             float scaleY=Wide(key) ? .73f : (key=="sit"||key.StartsWith("sit-",StringComparison.Ordinal)) ? .91f : 1;
             if(half&&!Wide(key))scaleY=Math.Min(scaleY,.91f);
             int id=rig==null||rig.Motion==0?action:rig.Motion;
@@ -123,7 +123,10 @@ namespace Tuanli {
             float z=Math.Min(area.Width/image.Width,area.Height*scaleY/(image.Height*ground));
             if(rig!=null&&key=="idle")z*=layers==null?.87f:.96f;
             float w=image.Width*z,h=image.Height*z;
-            float x=area.Left+(area.Width-w)/2,y=area.Bottom-h*ground-lift;
+            // A layered rig bends its knees to lower the hips on contact.
+            // Its shoes and ground shadow stay in the same coordinate frame.
+            bool planted=rig!=null&&layers!=null&&key=="idle"&&id==3&&action==3&&input!=null&&input.Climb==0;
+            float x=area.Left+(area.Width-w)/2,y=area.Bottom-h*ground-(planted?0:lift);
             var state=g.Save();
             try{
                 // A contact shadow belongs to the ground and never tracks the head.
@@ -132,21 +135,29 @@ namespace Tuanli {
                     g.FillEllipse(pen,area.Left+(area.Width-sw)/2,area.Bottom-area.Height*.018f,sw,area.Height*.036f);
                 g.InterpolationMode=InterpolationMode.HighQualityBicubic;
                 g.PixelOffsetMode=PixelOffsetMode.Half;
+                if(input!=null&&action==3&&input.Climb==0){
+                    var step=input.Steps;
+                    float center=area.Left+area.Width*.5f;
+                    g.TranslateTransform(center,area.Bottom);
+                    if(!planted)g.RotateTransform(step.ParamBodyAngleZ);
+                    g.ScaleTransform(1-.055f*Math.Abs(step.BodyTurn),1);
+                    g.TranslateTransform(-center,-area.Bottom);
+                }
                 if(reverse&&!(rig!=null&&key=="idle"&&(id==4||id==9))){g.TranslateTransform(area.Left*2+area.Width,0);g.ScaleTransform(-1,1);}
-                if(rig!=null&&key=="idle")rig.Draw(g,image,new RectangleF(x,y,w,h),time,id,layers,rig.Motion==0||rig.Motion==9?input:null);
+                if(rig!=null&&key=="idle")rig.Draw(g,image,new RectangleF(x,y,w,h),time,id,layers,rig.Motion==0||rig.Motion==9||rig.Motion==3?input:null,planted?(peak*input.Steps.Weight-lift)/h:0,planted?h:0);
                 else g.DrawImage(image,new RectangleF(x,y,w,h),new RectangleF(0,0,image.Width,image.Height),GraphicsUnit.Pixel);
             }finally{g.Restore(state);}
             return new RectangleF(x,y,w,h*ground);
         }
-        internal static void Paint(Graphics g,Brain b){
+        internal static void Paint(Graphics g,Brain b,float peak=12){
             string key=Select(b);
             var p=b.Skin;
             var image=p==null?b.Picture:p.Frame(key)??p.Preview;
             bool half=p!=null&&p.Half;
             float top=!b.ExternalSpeech&&b.ShowingWords?76:32;
-            bool walk=b.Stride!=0&&b.State==Mood.Idle;
+            bool walk=(b.Stride!=0||b.Settling)&&b.State==Mood.Idle;
             float lift=0;
-            if(walk&&b.Rest<.65)lift=3.5f*(float)Math.Abs(Math.Sin(5.6*Math.PI*b.Time));
+            if(walk&&b.Rest<.65&&b.Climb==0)lift=b.Steps.Elevation(peak);
             if(b.State==Mood.Happy||b.State==Mood.Wake||b.State==Mood.Poke||b.Party)
                 lift=(float)(Math.Abs(Math.Sin((b.Party?b.PartyAge:b.Progress)*Math.PI*2))*10);
             if(b.State==Mood.Drag)lift=8;
@@ -158,7 +169,9 @@ namespace Tuanli {
                 key="idle";image=p.Preview;
             }
             int action=1;
-            if(walk&&b.Rest<.65)action=3;
+            if(walk&&b.Rest<.65){
+                action=3;
+            }
             else if(b.Party)action=6;
             else if(b.PersonalPose==6||b.PersonalPose==2)action=8;
             else if(b.PersonalPose==3||b.PersonalPose==7)action=7;
@@ -166,7 +179,7 @@ namespace Tuanli {
             else if(b.State==Mood.Five||b.State==Mood.Wake||b.State==Mood.Drag)action=2;
             else if(b.SkinUsesRig&&(b.SeaUsingPointer||b.SeaDeskRest&&p.Layers!=null&&!p.Layers.Board.IsEmpty))action=9;
             else if(b.Time-b.LastStrokeKey<1.2)action=4;
-            b.SkinBounds=Draw(g,new RectangleF(220-w/2,top,w,345-top),image,key,half,lift,walk&&b.Stride<0,rig,b.Time,action,p==null?null:p.Layers,b);
+            b.SkinBounds=Draw(g,new RectangleF(220-w/2,top,w,345-top),image,key,half,lift,walk&&b.Steps.Heading<0,rig,b.Time,action,p==null?null:p.Layers,b,peak);
             b.SkinFrame=key;
         }
     }

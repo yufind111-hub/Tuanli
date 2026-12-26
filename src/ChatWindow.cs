@@ -14,6 +14,7 @@ namespace Tuanli
         internal event Action<string> SendText;
         internal event Action StopRequested, ClearRequested, SettingsRequested, CharacterRequested;
         internal event Action<bool> VoiceChanged;
+        internal event Action VoiceSettingsRequested;
 
         const int W = 396, H = 530;
         static Color C(int rgb) { return Color.FromArgb(rgb | unchecked((int)0xFF000000)); }
@@ -24,7 +25,7 @@ namespace Tuanli
         readonly Editor input = new Editor();
         readonly ToolTip tips = new ToolTip();
         readonly History history;
-        readonly Tile submit, voice;
+        readonly Tile submit, voice, voiceSettings;
         readonly List<Tile> seeds = new List<Tile>();
         bool speaking, busy, ready;
         readonly Tile saveMemory,skipMemory;
@@ -88,6 +89,14 @@ namespace Tuanli
                 if (VoiceChanged != null) VoiceChanged(speaking);
             }, PaintVoice);
             voice.BackColor = submit.BackColor = Color.White;
+            voiceSettings=Add("voiceSettings","AI 语音设置",142,468,126,34,delegate{
+                if(VoiceSettingsRequested!=null)VoiceSettingsRequested();
+            },(g,hot)=>{
+                Box(g,0,0,126,34,12,hot?C(0xC6EADD):C(0xE7F6EF));
+                Caption(g,"AI 语音设置",63,17,13,Mint,true,true);
+            });
+            tips.SetToolTip(voiceSettings,"选择云端语音、音色和语速，试听合成效果");
+            tips.SetToolTip(input,"回车发送，Shift + Enter 换行");
             SetVoice(false);
             Seed(0, 16, 126, "给我打打气", 0xFBE8E0, 0x934836);
             Seed(1, 150, 111, "一起玩球", 0xFFF0BF, 0x81570D);
@@ -152,6 +161,7 @@ namespace Tuanli
         internal void SetBusy(bool value)
         {
             busy = value;
+            voiceSettings.Enabled=!value;
             foreach (var b in seeds) b.Enabled = !value;
             submit.AccessibleName = busy ? "停止" : "发送";
             submit.Invalidate();
@@ -322,7 +332,7 @@ namespace Tuanli
             Box(g,17,73,W-34,1,0.5f,Line);
             Box(g,16,400,W-32,116,17,C(0xF1EADB));
             Box(g,16,398,W-32,116,17,Color.White,input.Focused?C(0x5CA999):Line);
-            Caption(g,"Shift + Enter 换行",205,485,11.5f,Soft,false,true);
+
         }
 
         sealed class Tile : Button

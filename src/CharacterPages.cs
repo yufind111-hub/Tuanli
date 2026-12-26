@@ -168,13 +168,18 @@ namespace Tuanli {
             recover=ButtonAt(p,"recover","恢复",0,276,145,36,Mint,Teal,()=>ChangeRecord(false));
             forget=ButtonAt(p,"forget","彻底删除",161,276,126,36,C(0xFCE8E0),C(0x954938),()=>ChangeRecord(true));
             LabelAt(p,"更改在点保存后生效",313,277,199,32,9,Muted);
+            related=LabelAt(p,"",0,406,512,68,9.1f,Teal);related.BackColor=Mint;related.Padding=new Padding(10,0,8,0);
             ledger.SelectedIndexChanged+=delegate{DescribeRecord();};
             search.TextChanged+=delegate{RefreshArchive();};show.SelectedIndexChanged+=delegate{RefreshArchive();};
         }
+        Label related;
         void DescribeRecord(){
+            related.Text="关联记忆\n选择一张卡片，查看提到相同事物的活跃记忆。";
             int i=ledger.SelectedIndex;recover.Enabled=forget.Enabled=i>=0;
             if(i<0){recordInfo.Text="找到 "+records.Count+" 条。选择一条查看来源、日期和清晰度。";return;}
             var m=draft.Notes[records[i]];recover.Text=m.Active(DateTime.Today)?"编辑卡片":"恢复并置顶";
+            var links=CharacterMemory.Neighbors(draft.Notes,m,DateTime.Today).Take(2).Select(n=>"· "+CharacterData.Short(n.Description,31)).ToArray();
+            related.Text="关联记忆\n"+(m.Private?"仅本机卡片不参与关联。":links.Length==0?"暂时没有清晰的相关片段。":String.Join("\n",links));
             recordInfo.Text=m.Origin+"    "+m.Created+"    重要度 "+m.Weight+"/5    清晰度 "+m.Clarity(DateTime.Today)+"%";
         }
         void RefreshArchive(){

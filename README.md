@@ -1,10 +1,14 @@
-# 团栗 · Windows 桌宠 5.0.0
+# 团栗 · Windows 桌宠 6.0.0
 
-[下载 Windows 安装包](https://github.com/yufind111-hub/Tuanli/releases/download/v5.0.0/Tuanli-Setup-v5.0.0.exe) · [版本说明、免安装版与校验值](https://github.com/yufind111-hub/Tuanli/releases/tag/v5.0.0)
+[下载 Windows 安装包](https://github.com/yufind111-hub/Tuanli/releases/download/v6.0.0/Tuanli-Setup-v6.0.0.exe) · [版本说明、免安装版与校验值](https://github.com/yufind111-hub/Tuanli/releases/tag/v6.0.0)
 
 团栗、蜜糖蜂、海盐鲸、海绵宝宝和鲍勃可以陪你打字、玩球、休息和在桌面漫游。右键打开管理中心，选择伙伴并调整互动设置。
 
-## 5.0 的陪伴功能
+## 6.0 的陪伴功能
+
+- 打开「管理中心 → 成长 → 心情日记」，查看伙伴的日常片段与心情变化。可以在本机整理日记，或确认后让所选聊天模型生成日记。
+- 在聊天窗口的「AI 语音设置」中选择云端朗读或绑定火山引擎复刻音色。使用云端朗读会把朗读文本发送给所选服务，可能产生费用。请仅使用有权使用的声音。
+- 漫游时步态与移动距离联动，海盐鲸支持侧身行走。
 
 - 伙伴会在空闲时根据性格与状态选择活动。可在「人设与记忆」中调整陪伴方式。
 - 按角色设置性格、语气和记忆。聊天记录在本机按 Windows 用户加密保存。
@@ -12,7 +16,7 @@
 
 ## 安装与更新
 
-适用于 Windows x64 和 .NET Framework 4.8。下载 Tuanli-Setup-v5.0.0.exe，退出正在运行的团栗后安装。免安装版直接运行 Tuanli.exe。
+适用于 Windows x64 和 .NET Framework 4.8。下载 Tuanli-Setup-v6.0.0.exe，退出正在运行的团栗后安装。免安装版直接运行 Tuanli.exe。
 
 这是历史版本的重建包。已经使用更高版本的用户请勿直接降级。更新前请备份 %LOCALAPPDATA%\Tuanli。
 
@@ -26,4 +30,5 @@
 
 生成的程序、安装包和 SHA-256 校验文件位于 dist 目录。构建使用本地资源，无需模型或 API 密钥。
 
-本次发布保留 5.0.0 的应用与安装程序源码，补齐缺失的构建脚本、角色图片、图标和帮助文件。第三方角色及素材的权利归各自权利人所有。
+本次发布保留 6.0.0 的应用与安装程序源码，补齐缺失的构建脚本、角色图片、图标和帮助文件。第三方角色及素材的权利归各自权利人所有。
+

@@ -18,6 +18,7 @@ namespace Tuanli {
         bool Chatting {get{return chat!=null&&!chat.IsDisposed;}}
         void CloseChat(){if(Chatting)chat.Close();}
         void OpenChat(){
+            CancelWriting();
             CancelOpening();brain.EndActivity();
             if(Chatting){chat.Activate();return;}
             Reveal();AtDesk(true);
@@ -25,6 +26,7 @@ namespace Tuanli {
             var image=CharacterAvatar();
             chat=new ChatWindow(image,Bounds,TopMost);
             chat.CharacterRequested+=EditCharacter;
+            chat.SendText+=delegate{CancelWriting();};chat.SettingsRequested+=CancelWriting;
             chat.Identity(role.Data.Name,role.Data.Greeting);
             ChatArchive archive;
             if(!transcripts.TryGetValue(role.Id,out archive)){
@@ -50,6 +52,12 @@ namespace Tuanli {
         readonly Action paint;
         readonly Func<int> volume;
         readonly BobVoice voice;
+        readonly VoiceProfile voiceProfile;
+        VoiceConfig speech;
+        internal VolcSpeech Volcano=VolcSpeech.Live;
+        bool damagedVoice;
+        string VoiceRole {get{return character==null?"bob":character.Id;}}
+        bool LocalSpeech {get{return options.Mode==ChatMode.VTuber||voice.Available;}}
         readonly ChatOptions options;
         readonly ChatProfile profile;
         readonly Character character;
@@ -63,6 +71,8 @@ namespace Tuanli {
         VtChannel vt;
         CancellationTokenSource turn;
         bool closed,reading;
+        internal bool BusyForDiary {get{return turn!=null;}}
+        internal bool LocalModelLoaded {get{return model!=null&&model.Loaded;}}
         int lastBubble=-1;
         void ForgetBubble(){
             if(brain.MessageId==lastBubble)brain.ClearWords();
@@ -71,11 +81,16 @@ namespace Tuanli {
         internal ChatSession(ChatWindow view,Brain brain,Action paint,Func<int> volume,ChatOptions options,string root,ChatProfile profile,Character character=null,ChatArchive archive=null){
             this.profile=profile;this.character=character;
             this.archive=archive??new ChatArchive();
-            ConfirmClear=()=>MessageBox.Show(view,"清空「"+Card.Name+"」在这台电脑上的聊天记录？\n人设、长期记忆和其他伙伴的对话会保留。",
+            ConfirmClear=()=>MessageBox.Show(view,"清空「"+Card.Name+"」在这台电脑上的聊天记录？\n人设、日记、长期记忆和其他伙伴的对话会保留。",
                 "清空聊天记录",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
             this.view=view;this.brain=brain;this.paint=paint;this.options=options;this.volume=volume;
             library=new OfflineLibrary(Path.Combine(root,"ai","runtime"));
             voice=new BobVoice(Path.Combine(root,"voice","runtime"));
+            voiceProfile=new VoiceProfile(profile.Folder);
+            speech=voiceProfile.Load(out damagedVoice);
+            if(!voiceProfile.Exists&&!LocalSpeech)speech.Provider=1;
+            options.Speak=speech.ReadFor(VoiceRole);
+            view.VoiceSettingsRequested+=OpenVoice;
             view.SendText+=Send;
             view.StopRequested+=Stop;
             view.ClearRequested+=Clear;
@@ -84,13 +99,40 @@ namespace Tuanli {
             view.LoadTranscript(this.archive.Record);
             Connect();
         }
-        void Voice(bool enable){
-            if(enable&&options.Mode!=ChatMode.VTuber&&!voice.Available){
-                view.SetVoice(false);view.SetStatus("缺少语音 · 见设置内指南",false);return;
+        void OpenVoice(){OpenVoice(view);}
+        void OpenVoice(Form owner){
+            if(closed||turn!=null)return;
+            using(var panel=new VoiceSettings(voiceProfile,speech,LocalSpeech,
+                    (wav,token)=>Play(wav,volume(),token),damagedVoice,VoiceRole,Card.Name)){
+                panel.ShowDialog(owner);
+                if(closed)return;
+                if(speech!=panel.Saved)damagedVoice=false;
+                speech=panel.Saved;
+                options.Speak=speech.ReadFor(VoiceRole)&&(speech.Cloud||LocalSpeech);
+                view.SetVoice(options.Speak);
+                Ready();
             }
-            options.Speak=enable;
-            if(reading&&!enable)Stop();
-            if(turn==null)Ready();
+        }
+        void Voice(bool enable){
+            if(closed)return;
+            if(!enable&&reading)Stop();
+            if(enable&&turn!=null){view.SetVoice(false);return;}
+            if(enable){
+                try{
+                    if(speech.Provider==3)speech.Copy().SetRead(VoiceRole,true);
+                    else if(speech.Selected!=null)speech.Selected.Check(speech.Provider==1,true);
+                    else if(!LocalSpeech)throw new ArgumentException();
+                }catch(ArgumentException){view.SetVoice(false);OpenVoice();return;}
+            }
+            var next=speech.Copy();next.SetRead(VoiceRole,enable);
+            try{
+                voiceProfile.Save(next);speech=next;damagedVoice=false;
+                options.Speak=enable;view.SetVoice(enable);
+                if(turn==null)Ready();
+            }catch(Exception){
+                if(!enable)options.Speak=false;
+                view.SetVoice(options.Speak);view.SetStatus("朗读设置未保存，请检查权限",false);
+            }
         }
         internal void AcceptOpening(string text){
             if(closed||turn!=null||String.IsNullOrWhiteSpace(text))return;
@@ -99,11 +141,11 @@ namespace Tuanli {
         void Settings(){
             Stop();
             var old=options.Copy();
-            using(var f=new ChatSettings(options,library,profile))f.ShowDialog(view);
+            using(var f=new ChatSettings(options,library,profile,OpenVoice))f.ShowDialog(view);
             if(closed)return;
             if(!old.SameConnection(options)){
-                if(character!=null&&Card.OpeningScope!=""){
-                    var next=Card.Copy();next.OpeningScope="";character.TryUpdate(next);
+                if(character!=null&&(Card.OpeningScope!=""||Card.Diary.WritingScope!="")){
+                    var next=Card.Copy();next.OpeningScope="";next.Diary.WritingScope="";character.TryUpdate(next);
                 }
                 Reload();
             }
@@ -143,12 +185,13 @@ namespace Tuanli {
             archive.Record.Bind(effective,Card);
             model.RestoreContext(archive.Record);
             vt.RestoreContext(archive.Record,effective);
-            if(options.Mode!=ChatMode.VTuber&&!voice.Available)options.Speak=false;
+            if(!speech.Cloud&&!LocalSpeech)options.Speak=false;
             view.SetVoice(options.Speak);
             Ready();
         }
         void Ready(){
             if(archive.Damaged||archive.SaveError){HistoryWarning();return;}
+            if(damagedVoice){view.SetStatus("语音配置未能读取，请检查设置",false);return;}
             if(options.Mode==ChatMode.VTuber)view.SetStatus("VTuber · 本机服务",true);
             else if(options.Mode==ChatMode.Compatible)view.SetStatus("外部接口 · "+effective.Model,true);
             else if(model.Available)view.SetStatus("本机离线 · "+(Card.Local!=""?library.Label(effective.LocalId):options.Speak?"语音已开":"文字对话"),true);
@@ -269,11 +312,14 @@ namespace Tuanli {
                 string styled=Card.Style(reply);
                 if(styled!=reply)clips.Clear();
                 reply=styled;
-                bool aloud=options.Speak&&(options.Mode!=ChatMode.VTuber||clips.Count>0||voice.Available);
+                bool cloud=options.Speak&&speech.Cloud;
+                Affect tone=request!=Affect.Neutral?request:cue!=Cue.None?Persona.Face(Card,cue):Persona.ReplyFace(reply,emotion);
+                if(tone==Affect.Neutral)tone=Card.LivingFace(DateTime.Now);
+                if(cloud)clips.Clear(); // explicit TTS overrides VTuber audio
+                bool aloud=options.Speak&&(cloud||options.Mode!=ChatMode.VTuber||clips.Count>0||voice.Available);
                 if(!brain.Party){
                     if(Card.Actions&&Card.ExpressionsOn){
-                        Affect face=request!=Affect.Neutral?request:cue!=Cue.None?Persona.Face(Card,cue):Persona.ReplyFace(reply,emotion);
-                        if(face!=Affect.Neutral)brain.ShowFace(face);
+                        if(tone!=Affect.Neutral)brain.ShowFace(tone);
                     }
                     if(Card.DesktopReplies){
                         brain.DisplayWords(reply,SpeechOrigin.Reply,!aloud);
@@ -290,11 +336,15 @@ namespace Tuanli {
                         token.ThrowIfCancellationRequested();
                         byte[] wav=clip.Audio;
                         if(wav==null){
-                            view.SetStatus("正在合成普通话…",true);
+                            view.SetStatus(cloud?"云端合成中 · 可停止":"正在合成普通话…",true);
                             string line=clip.Text;
                             if(String.IsNullOrWhiteSpace(line))continue;
-                            if(line.Length>500)line=line.Substring(0,500);
-                            wav=await voice.SynthesizeAsync(line,token);
+                            if(speech.Provider==3)wav=await Volcano.Speak(speech.Volc,speech.Volc.Bound(VoiceRole),line,tone,token);
+                            else if(cloud)wav=await CloudSpeech.Synthesize(speech.Selected,speech.Provider==1,line,token);
+                            else{
+                                if(line.Length>500)line=line.Substring(0,500);
+                                wav=await voice.SynthesizeAsync(line,token);
+                            }
                         }
                         token.ThrowIfCancellationRequested();
                         view.SetStatus("正在朗读 · 可随时停止",true);
@@ -304,7 +354,11 @@ namespace Tuanli {
             }catch(Exception ex){
                 if(!token.IsCancellationRequested&&!closed){
                     failed=true;
-                    if(reading)view.SetStatus("朗读失败 · 已保留文字",false);
+                    if(reading){
+                        brain.StopSpeaking();
+                        if(brain.MessageId==lastBubble)brain.PageLips=false;
+                        view.SetStatus(!speech.Cloud?"朗读失败 · 已保留文字":CloudSpeech.Hint(ex),false);
+                    }
                     else{
                         string reason=BobEngine.ConnectionHint(ex)??(
                             ex is TimeoutException||ex is IOException||ex is InvalidDataException?ex.Message:
@@ -351,7 +405,7 @@ namespace Tuanli {
             if(closed)return;
             closed=true;Stop();Save();ForgetBubble();vt.Dispose();voice.Dispose();model.Dispose();
             view.SendText-=Send;view.StopRequested-=Stop;view.ClearRequested-=Clear;
-            view.SettingsRequested-=Settings;view.VoiceChanged-=Voice;
+            view.SettingsRequested-=Settings;view.VoiceChanged-=Voice;view.VoiceSettingsRequested-=OpenVoice;
         }
     }
 }

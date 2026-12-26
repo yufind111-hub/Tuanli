@@ -37,7 +37,12 @@ namespace Tuanli
         public Companion Friend { get; set; }
         public System.Drawing.Bitmap Picture {get;set;}
         public Action<Mood> Interacted {get;set;}
-        public float Stride {get;set;}
+        float stride;
+        internal int SeaHeading=1;
+        public float Stride {
+            get{return stride;}
+            set{if(stride!=0&&value==0)ReleaseStride();stride=value;if(value!=0&&Friend==Companion.Whale)SeaHeading=Math.Sign(value);}
+        }
         public float Climb {get;set;}
         public int Weather {get;set;}
         public int Hour=12;

@@ -28,7 +28,7 @@ namespace Tuanli {
             nextUpdate=DateTime.Now.AddSeconds(12);
         }
         void EndWorld(){
-            CancelOpening();
+            CancelWriting();CancelOpening();
             CloseChat();
             Dismiss();if(hub!=null&&!hub.IsDisposed)hub.Close();
             FlushBook();Book.Dispose();
@@ -150,6 +150,7 @@ namespace Tuanli {
             }
             if(now<worldCheck)return;
             var localNow=DateTime.Now;
+            if(!paused&&!editingSkin)DiaryTick(localNow);
             if(!blocked&&pendingOpening==null&&brain.State==Mood.Idle&&!brain.ShowingWords&&!brain.QuietTime&&!travel&&
                 !brain.SeaDeskBusy&&brain.IdleSeconds>=6&&now>=memoryAt){
                 memoryAt=now+45;

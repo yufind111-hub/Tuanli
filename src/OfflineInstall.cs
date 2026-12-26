@@ -71,7 +71,7 @@ namespace Tuanli {
         static HttpWebRequest Request(Uri url){
             if(!Allowed(url))throw new InvalidDataException("下载地址未经确认。");
             var req=(HttpWebRequest)WebRequest.Create(url);
-            req.UserAgent="Tuanli/5.0.0";req.AllowAutoRedirect=false;req.Timeout=20000;req.ReadWriteTimeout=35000;
+            req.UserAgent="Tuanli/6.0.0";req.AllowAutoRedirect=false;req.Timeout=20000;req.ReadWriteTimeout=35000;
             req.KeepAlive=false;req.UseDefaultCredentials=false;
             req.CachePolicy=new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.NoCacheNoStore);
             return req;

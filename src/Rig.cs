@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -149,9 +149,9 @@ namespace Tuanli {
             var data=surface.LockBits(new Rectangle(0,0,width,height),ImageLockMode.WriteOnly,surface.PixelFormat);
             try{Marshal.Copy(output,0,data.Scan0,output.Length);}finally{surface.UnlockBits(data);}
         }
-        internal void Draw(Graphics g,Bitmap source,RectangleF box,double t,int action,RigLayers layers=null,Brain input=null){
+        internal void Draw(Graphics g,Bitmap source,RectangleF box,double t,int action,RigLayers layers=null,Brain input=null,float crouch=0,float stageHeight=0){
             if(layers!=null){
-                player.Sample(this,layers.Canvas.Width,layers.Canvas.Height,t,action,layers,input);
+                player.Sample(this,layers.Canvas.Width,layers.Canvas.Height,t,action,layers,input,crouch,stageHeight);
                 layers.Paint(g,box,player);
                 return;
             }

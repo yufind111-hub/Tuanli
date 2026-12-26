@@ -34,13 +34,15 @@ namespace Tuanli {
             }
         }
         void TouchFeeling(Mood mood){
-            if(role==null||role.Unreadable||!role.Data.Feel||paused||brain.Party)return;
+            if(role==null||role.Unreadable||paused||brain.Party||!role.Data.Feel&&!role.Data.Tracking)return;
             int friction=mood==Mood.Angry?52:mood==Mood.Sad?25:mood==Mood.Poke?11:0;
             int warmth=mood==Mood.Pet?48:mood==Mood.Feed?36:mood==Mood.Five?21:0;
-            if(friction+warmth==0)return;
+            if(friction+warmth==0&&mood!=Mood.Play)return;
             var c=role.Data.Copy();
             int prior=c.TemperAt(DateTime.Now);
-            c.ChangeEmotion(DateTime.Now,friction,warmth);
+            if(friction+warmth>0)c.ChangeEmotion(DateTime.Now,friction,warmth);
+            c.MarkMoment(mood==Mood.Pet?Moment.Pat:mood==Mood.Feed?Moment.Feed:mood==Mood.Five?Moment.Five:
+                mood==Mood.Play?Moment.Play:Moment.Joke,DateTime.Now);
             if(!role.TryUpdate(c))return;
             if(prior>=20&&warmth>0&&c.Actions&&c.TemperAt(DateTime.Now)<20){
                 brain.ShowFace(Affect.Love,3.4);
@@ -48,7 +50,7 @@ namespace Tuanli {
         }
         void LivingTick(DateTime now,bool blocked,bool fixedPose,bool travel){
             var c=role.Data;
-            if(pendingOpening!=null&&(blocked||brain.QuietTime||!Visible||brain.IdleSeconds<1||brain.Sleeping||brain.ShowingWords))
+            if(pendingOpening!=null&&(blocked||writing!=null||brain.QuietTime||!Visible||brain.IdleSeconds<1||brain.Sleeping||brain.ShowingWords))
                 CancelOpening();
             if(brain.PastimeNow!=Pastime.None){
                 if((blocked&&!brain.Holding)||fixedPose||brain.QuietTime||!c.OwnLife||brain.Party)brain.EndActivity();
@@ -62,6 +64,7 @@ namespace Tuanli {
                 Affect a=c.MoodAt(now)==2?Affect.Plead:anger>=65?Affect.Angry:anger>=25?Affect.Sulky:
                     anger>=7?Affect.Deadpan:c.WarmthAt(now)>=52?Affect.Love:c.Missing(now)?Affect.Shy:
                     c.MoodAt(now)==1?Affect.Joy:c.MoodAt(now)==3?Affect.Shy:Affect.Neutral;
+                if(a==Affect.Neutral)a=c.LivingFace(now);
                 if(a!=Affect.Neutral&&brain.CurrentFace==Affect.Neutral)brain.ShowFace(a,1.9,false);
             }
             if(!c.OwnLife||!c.LinkMotion||fixedPose||role.Unreadable||brain.Time<lifeAt||
@@ -83,6 +86,14 @@ namespace Tuanli {
                 Book.Current.Joy<45?"可以陪我玩会儿吗？":late?"夜深啦，早点休息":
                 Book.Weather==1?"滴答滴答，听雨吧":Book.Weather==2?"接住小雪花！":
                 draft.Phrase!=""?draft.Phrase:draft.Welcome!=""?draft.Welcome:"今天过得怎么样？";
+            if(!need&&!late&&!fixedPose&&draft.CueLines[(int)cue]==""&&draft.Diary.Goals){
+                string wish=draft.WishLine(when);
+                if(wish!=null&&wish!=lastOpening&&role.TryUpdate(draft)){
+                    lastOpening=wish;brain.DisplayWords(wish,SpeechOrigin.Companion,true,SuggestActivity(wish));
+                    if(draft.Actions&&draft.ExpressionsOn)brain.ShowFace(Affect.Joy);
+                    Active();return;
+                }
+            }
             string prior=draft.LastStory;
             int sequence=storyIndex++;
             string line=draft.LifeLine(when,sequence,fallback);
@@ -95,7 +106,7 @@ namespace Tuanli {
                 else if(draft.TemperAt(when)>=25)line=draft.TemperAt(when)>64?"让我自己安静一小会儿吧。":"气已经消了一半啦。";
                 else if(need)line=fallback;
                 else if(draft.Missing(when)&&sequence%3==0)line="有点想你啦，想聊的时候我就在这儿。";
-                else if(!late&&!fixedPose&&draft.CueLines[(int)cue]==""&&StartOpening(draft.Style(line)))return;
+                else if(writing==null&&!late&&!fixedPose&&draft.CueLines[(int)cue]==""&&StartOpening(draft.Style(line)))return;
                 else if((late||brain.IdleSeconds>=60)&&draft.MoodAt(when)==0&&(draft.CueLines[(int)cue]!=""||sequence%2==0)){
                     personal=true;line=Persona.Line(draft,cue);
                 }

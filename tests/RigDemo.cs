@@ -58,7 +58,7 @@ internal static class RigDemo {
         Circle(g,41,41,5,Teal);Circle(g,57,25,6,Color.FromArgb(227,126,53));Circle(g,73,37,5,Teal);
         Label(g,"骨骼工坊",94,33,25,Ink,true,StringAlignment.Near);
         Stroke(g,Line,2,216,25,216,42);
-        Label(g,"团栗 5.0.0",237,34,17,Muted,false,StringAlignment.Near);
+        Label(g,"团栗 6.0.0",237,34,17,Muted,false,StringAlignment.Near);
         Stroke(g,Line,1,38,66,1082,66);
         Stroke(g,Line,1,560,108,560,558);
         Legend(g,278,"橘星","分层绑定",Color.FromArgb(255,234,202),Ochre);

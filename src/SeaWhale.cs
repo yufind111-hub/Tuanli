@@ -14,13 +14,21 @@ namespace Tuanli {
                 return SeaDeskBusy || (SeaDeskRest&&!Playing);
             }
         }
+        internal bool SeaSide {
+            get{return Friend==Companion.Whale&&State==Mood.Idle&&!WhaleTyping&&!Party&&!Talking&&
+                CurrentFace==Affect.Neutral&&Drowsiness<.03&&Tide.Available;}
+        }
         internal bool WhaleHeadHit(float x,float y){
+            if(SeaSide){
+                float horizontal=(x-(215-SeaHeading*10))/79f, vertical=(y-98)/80f;
+                return horizontal*horizontal+vertical*vertical<1;
+            }
             float dx=(x-(WhaleTyping?201:192))/(WhaleTyping?95f:76f),dy=(y-112)/(WhaleTyping?85f:77f);
             return dx*dx+dy*dy<1;
         }
         internal void WhaleTouch(int x,int y){
             bool typing=WhaleTyping;
-            if(!typing && x>=263 && y>=207 && y<330)TugTail();
+            if(!typing && (SeaSide?(x-215)*SeaHeading<=-56:x>=263) && y>=207 && y<330)TugTail();
             else if(y>=103 && y<=169 && (x<142 || x>248))HighFive(x<190?-1:1);
             else if(typing && y>=246 && y<=292 && x>108 && x<335)HighFive(x<186?-1:1);
             else if(!typing && y>=187 && y<=240 && x>129 && x<245 && Math.Abs(x-182)>15)HighFive(x<182?-1:1);
@@ -59,19 +67,39 @@ namespace Tuanli {
             SeaPin(-205,-171,2.95f,0);
             End(p);
         }
-        void SeaWalk(Brain b,float time,float lean){
-            var pose=At(215,345,0,.214f,.214f);
+        const float SeaStandingScale=.225f;
+        Tide tide;
+        void SidePose(Brain b,float time,float floor,float elevation,bool moving){
+            if(tide==null)tide=new Tide();
+            // Reserve the full 20-unit rise, including the hair curl at
+            // small desktop scales. Step length stays in screen coordinates.
+            const float z=.298f;
+            var motion=new Motion(b,z,elevation,moving);
+            tide.Draw(g,motion,z,215-512*z,floor-1108*z);
+            float pin=215+motion.Sign*64*(float)motion.Look;
+            if(festiveHat)HatAt(215,52-elevation,0,.67f,time);
+            else SeaPin(pin,92-elevation,.84f,time);
+        }
+        void SeaWalk(Brain b,float time,float lean,float lift){
+            if(Tide.Available&&b.Climb==0&&b.Roll==0&&b.Airborne==0){
+                SidePose(b,time,346,lift,true);return;
+            }
+            float z=b.Climb!=0||b.Roll!=0?.214f:SeaStandingScale-.011f*b.Airborne;
+            var pose=At(215,345,0,z,z);
             g.TranslateTransform(-883,-1485);
-            SeaPuppet(b,time,0,0,b.Stride*.55f,lean,0,true);
+            float turn=b.Climb==0?b.Steps.HeadTurn:b.Stride*.55f;
+            lookX=turn*1.35f;lookY=b.Climb==0?0:-.72f;
+            SeaPuppet(b,time,0,0,turn,lean,-lift/(2*z),true);
             End(pose);
         }
         void SeaFrame(Brain b,float time,float t,float v,float gx,float gy,
                       float dx,float dy,float angle,float scale,float squash){
             Mood m=b.State;
             if(b.WhaleTyping)LayeredDesk(b,time);
+            else if(b.SeaSide)SidePose(b,time,344,0,false);
             else{
                 float tired=(float)b.Drowsiness;
-                float size=.225f*scale*(1-.085f*tired);
+                float size=SeaStandingScale*scale*(1-.085f*tired);
                 float jump=SeaJump(m,t);
                 float air=jump*17+(float)b.Lift*.4f;
                 float x=215+dx*.38f;

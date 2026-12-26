@@ -53,7 +53,7 @@ namespace Tuanli {
             }
             else path.Reset(b);
             if(b.Time<next)return;
-            next=b.Time+(roam||b.State!=Mood.Idle?.032:.07);
+            next=b.Time+(roam||b.Settling||b.State!=Mood.Idle?.032:.07);
             sprite.Canvas.Clear(Color.Transparent);
             art.Frame(sprite.Canvas,Width,Height,b,Math.Sign(target.X-(Left+Width/2))*.84f,0);
             sprite.Present(Handle,Location);
@@ -64,5 +64,3 @@ namespace Tuanli {
         }
     }
 }
-
-

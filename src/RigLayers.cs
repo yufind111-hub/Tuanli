@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Drawing;
@@ -52,6 +52,17 @@ namespace Tuanli {
                     g.Restore(saved);
                 }
             }finally{g.Restore(root);}
+        }
+        // Some packs paint the whole boot onto the shin, with no ankle
+        // joint. In that case aim near the sole, not the painted ankle.
+        internal float BootBottom(bool right){
+            int shin=right?9:7,shoe=right?13:12;
+            int bottom=0;
+            foreach(var part in Parts){
+                if(part.bone==shoe)return 0;
+                if(part.bone==shin)bottom=Math.Max(bottom,part.dest.Bottom);
+            }
+            return Math.Min(bottom,Canvas.Height);
         }
         internal Bitmap Idle(){
             var bitmap=new Bitmap(Canvas.Width,Canvas.Height,PixelFormat.Format32bppPArgb);

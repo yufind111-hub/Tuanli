@@ -6,13 +6,14 @@ using System.Text.RegularExpressions;
 
 namespace Tuanli {
     // Keep the endpoint, model and credential in one protected record. Neither
-    // chat history nor the per-session playback preference belongs in this file.
+    // chat history nor voice preferences belong in this file.
     internal sealed class ChatProfile {
         const int MaxFileSize=65536;
         static readonly Encoding Utf8=new UTF8Encoding(false,true);
         static readonly byte[] Purpose=Utf8.GetBytes("Tuanli.ChatProfile.v1");
         readonly string file;
 
+        internal string Folder {get{return Path.GetDirectoryName(file);}}
         internal ChatProfile(string folder){
             file=Path.Combine(folder,"chat.dat");
         }
@@ -82,6 +83,9 @@ namespace Tuanli {
             try{cipher=ProtectedData.Protect(plain,Purpose,DataProtectionScope.CurrentUser);}
             finally{Array.Clear(plain,0,plain.Length);}
             if(cipher.Length>MaxFileSize)throw new InvalidDataException("聊天设置过大。");
+            Replace(file,cipher);
+        }
+        internal static void Replace(string file,byte[] cipher){
             Directory.CreateDirectory(Path.GetDirectoryName(file));
             string temp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
             try{
