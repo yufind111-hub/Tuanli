@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>团栗 · 角色动作提示词</title>
+<style>
+:root{--paper:#faf7f0;--line:#e7e2d9;--text:#293b38;--soft:#586b67;--green:#156e61;--deep:#134e48;--mint:#e6f4ee;--pink:#fae6eb;--berry:#89405a;--gold:#fcf2d9;--edge:19px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--text);font:15px/1.65 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif}
+main,header{width:min(1130px,94%);margin:auto}
+header{display:flex;align-items:center;justify-content:space-between;padding:20px 0;border-bottom:1px solid #dedbd1}
+.brand{color:var(--deep);font-weight:700;letter-spacing:.03em;font-size:18px}
+.brand svg{width:40px;height:40px;vertical-align:middle;margin-right:11px}
+nav{display:flex;align-items:center;gap:22px;font-size:14px}
+a{color:var(--green);text-decoration:underline;text-decoration-color:#79ab9e;text-underline-offset:4px}
+nav a{font-weight:600;text-decoration:none}
+h1,h2,h3,p,ol,ul,fieldset{margin:0}
+h1,h2,h3{line-height:1.42;color:var(--deep)}
+h1{font-size:clamp(25px,3vw,32px);letter-spacing:.02em}
+h2{font-size:19px;display:flex;align-items:center;gap:10px}
+h3{font-size:16px}
+.lead{padding:24px 0 21px}
+.lead p{color:var(--soft);margin-top:6px}
+.lead,.row,.between,.actions,.checkhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.between,.lead,.checkhead{justify-content:space-between}
+button,input,select,textarea{font:inherit;color:inherit}
+button,select,input,textarea{border:1px solid #d8dfd8;border-radius:10px;background:#fff}
+button,select{cursor:pointer}button{padding:10px 16px;font-size:14px;line-height:1.4;font-weight:600;color:var(--green);background:white;transition:background .12s,border-color .12s}
+button:hover{background:#f0f8f5;border-color:#6baa97}button:active{background:var(--mint)}
+button.primary{background:var(--green);border-color:var(--green);color:#fff}
+button.primary:hover{background:var(--deep)}
+button:disabled{cursor:default;color:#7e8985;background:#f4f4f0;border-color:var(--line)}
+button svg{width:17px;height:17px;vertical-align:-4px;margin-right:6px}
+:focus-visible{outline:3px solid #c37e4e;outline-offset:3px}
+textarea,input,select{padding:9px 11px;line-height:1.6;min-width:0}
+textarea{display:block;width:100%;resize:vertical}
+small,.small,.helper{font-size:13px;color:var(--soft)}
+code,.filename{font:14px/1.6 Consolas,monospace;overflow-wrap:anywhere;color:var(--green)}
+code{padding:2px 5px;border-radius:5px;background:#f2f7f4;user-select:all}
+.badge,.number,.tag{display:inline-flex;align-items:center;justify-content:center;border-radius:8px;font-size:13px;font-weight:600}
+.badge,.tag{padding:4px 10px;background:var(--mint);color:var(--green)}
+.tag{color:var(--berry);background:var(--pink)}
+.number{width:27px;height:27px;border-radius:50%;background:var(--mint);color:var(--green);font-size:14px}
+.workspace{display:grid;grid-template-columns:minmax(370px,42%) minmax(0,1fr);gap:18px;align-items:start}
+.panel{background:#fff;border:1px solid var(--line);border-radius:var(--edge);padding:22px 24px;min-width:0;box-shadow:0 4px 12px #47392304}
+.options{display:grid;grid-template-columns:1fr 1.15fr;gap:14px;margin:15px 0 12px}
+fieldset{padding:0;border:none;min-width:0}
+label,legend{font-size:14px;font-weight:600}
+legend,.label{padding:0;display:block;margin-bottom:5px}
+#name{width:100%;height:43px}
+#identity{height:88px;font-size:14px}
+.switch{padding:4px;display:flex;gap:4px;background:#f2f3ee;border-radius:12px}
+.switch label{flex:1;text-align:center;position:relative;cursor:pointer}
+.switch span{display:block;line-height:35px;color:var(--soft);border-radius:9px}
+.switch input{position:absolute;width:1px;height:1px;opacity:0}
+.switch input:checked+span{background:#fff;color:var(--green);box-shadow:0 1px 4px #19372c25}
+.switch input:focus-visible+span{outline:3px solid #c37e4e}
+#bodyHelp{margin-top:6px}
+.divider{height:1px;background:var(--line);margin:18px 0}
+#poses{display:grid;gap:13px;margin-top:14px}
+.poseGroup{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.poseGroup h3{grid-column:1/-1;font-size:13px;color:var(--soft);font-weight:500}
+.poseGroup button{color:#334b46;padding:8px 1px 7px;font-weight:500;border:1px solid #e4e7e1;white-space:nowrap}
+.poseGroup button small{display:block;font:12px/1.4 Consolas,monospace;margin-top:2px}
+.poseGroup button[aria-pressed=true]{color:white;background:var(--green);border-color:var(--green);font-weight:600}
+.poseGroup button[aria-pressed=true] small{color:#dbfcf1}
+#extra{margin-top:14px}
+#extra .poseGroup{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px}
+summary{cursor:pointer;color:var(--green);font-weight:600;font-size:14px}
+#draft{position:sticky;top:12px}
+#draft h2{gap:8px}
+#filename{font-weight:bold;font-size:16px;color:var(--green);background:var(--mint);padding:4px 10px;border-radius:8px;user-select:all}
+.ref{color:var(--berry);background:#fdf1f4;border-radius:10px;font-size:14px;line-height:1.6;margin:17px 0 12px;padding:11px 14px;display:flex;gap:10px;align-items:flex-start}
+.ref svg{flex:none;margin-top:2px;width:18px;height:18px}
+#prompt{background:#fffefb;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.78;height:348px;padding:13px 15px;font-size:15px;color:#283c37;border:1px solid var(--line);border-radius:12px}
+.actions{margin-top:13px}
+.actions button{flex:auto}
+#notice{min-height:22px;margin-top:6px;color:var(--green);font-size:13px}
+#quality{margin-top:5px}
+#quality strong{color:var(--berry);font-size:14px}
+#quality p{color:var(--soft);font-size:14px;margin-top:4px}
+#check,#export{margin-top:20px;scroll-margin-top:18px}
+.checkhead p{font-size:14px;color:var(--soft);margin-top:8px}
+.review{display:grid;grid-template-columns:minmax(0,330px) minmax(0,1fr);gap:26px;margin-top:20px}
+.screen{position:relative;border-radius:15px;overflow:hidden;border:1px solid #d3ded8;background-color:#f0f4ee;background-image:conic-gradient(#e1eae3 25%,transparent 0 50%,#e1eae3 0 75%,transparent 0);background-size:24px 24px;aspect-ratio:1}
+.screen canvas{display:block;width:100%;height:100%;position:absolute;inset:0}
+.screen::before,.screen::after{position:absolute;content:"";z-index:1;pointer-events:none}
+.screen::before{left:50%;height:100%;border-left:1px dashed #167461a1}
+.screen::after{top:90%;width:100%;border-top:1px dashed #bf5372}
+#empty{position:absolute;inset:0;display:grid;place-items:center;margin:auto}
+#empty span{font-size:13px;padding:10px 13px;background:#fffffff1;z-index:2;color:#4a655e;border-radius:10px}
+#previewMenu{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+#compare{accent-color:var(--green);width:16px;height:16px;vertical-align:middle}
+#compareLabel{font-weight:500}
+#info{font-size:14px;white-space:pre-line;overflow-wrap:anywhere;padding:12px 15px;color:#29594f;background:#f0f7f2;border-radius:11px;margin-bottom:14px}
+#info.warn{background:#fff4de;color:#805321}
+ul,ol{padding-left:1.4em}
+li+li{margin-top:6px}
+li::marker{color:var(--green)}
+.review ul{font-size:14px;color:#40534d;margin-top:8px}
+#export ol{margin:15px 0 17px}
+aside{font-size:14px;border-radius:12px;background:#f6f5ee;padding:12px 15px;overflow-wrap:anywhere}
+#manifest{display:block;width:fit-content;white-space:pre-wrap}
+footer{padding:19px 0 40px;text-align:center;color:var(--soft);font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:880px){.workspace{grid-template-columns:1fr}.review{grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:16px}.screen{align-self:start}#draft{position:static}.panel{padding:20px}header{flex-wrap:wrap;gap:8px}.poseGroup button{white-space:normal}}
+@media(max-width:650px){.review{grid-template-columns:1fr}.screen{max-width:320px;width:100%;margin:auto}.checkhead{gap:14px}.panel{padding:17px}.lead{padding:19px 3px}nav{gap:14px}#prompt{height:410px}.options{grid-template-columns:1fr 1fr;gap:10px}.brand{font-size:16px}.brand svg{width:32px;height:32px}h2{font-size:17px}#filename{font-size:14px}.poseGroup{gap:5px}.poseGroup button{font-size:13px}.poseGroup button small{font-size:11px}.lead .badge{display:none}#draft{scroll-margin-top:12px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="15" fill="#d9eee5"/><g stroke="#205c50" stroke-width="2" stroke-linecap="round"><path d="M16 20C8-1 21 3 23 18M27 18C31 1 42 5 34 21" fill="#f5bace"/><path d="M10 29C10 13 38 12 38 29Q38 40 24 40T10 29" fill="#fffaf0"/><path d="M18 27v2m12-2v2m-8 3q2 3 4 0" fill="none"/></g><path d="M39 10q0 5-5 5 5 0 5 5 0-5 5-5-5 0-5-5" fill="#a14668"/></svg>团栗 · 形象与动作</div>
+  <nav aria-label="本页导航"><a href="#draft">看提示词</a><a href="#check">检查 PNG</a><a href="#export">导入步骤</a></nav>
+</header>
+<main>
+  <div class="lead">
+    <div><h1>把一张参考图，做成一套动作</h1><p>先给绘图 AI 上传参考图。每次复制一个姿势的提示词，生成单独的透明 PNG。</p></div>
+    <span class="badge">离线工作台 · 图片留在本机</span>
+  </div>
+  <noscript><div class="panel">请使用允许本地 JavaScript 的浏览器打开本文件以生成提示词。</div></noscript>
+  <div class="workspace">
+    <section class="panel">
+      <h2><span class="number">1</span>固定角色外观</h2>
+      <div class="options">
+        <div><label for="name" class="label">角色名</label><input id="name" value="绮月" maxlength="12" autocomplete="off"></div>
+        <fieldset><legend>画面范围</legend>
+          <div class="switch"><label><input name="body" type="radio" value="full" checked><span>全身</span></label><label><input name="body" type="radio" value="half"><span>半身</span></label></div>
+        </fieldset>
+      </div>
+      <label class="label" for="identity">每张图都要保留的特征</label>
+      <textarea id="identity" rows="3" maxlength="600" spellcheck="false" placeholder="脸型、发型、衣服、配饰、材质、画风……">棕色大眼、齐刘海、深棕色长高马尾，粉色兔耳与小银冠，粉色刺绣长裙、宽袖、银色肩饰和镶粉宝石的腰带，精致的三维手办质感。</textarea>
+      <p id="bodyHelp" class="helper"></p>
+      <div class="divider"></div>
+      <div class="between"><h2><span class="number">2</span>选择动作</h2><span class="tag">先做 idle.png</span></div>
+      <div id="poses"></div>
+      <details id="extra"><summary>更多打字姿势 · 坐着、侧躺、趴着</summary><div id="pairGroup"></div></details>
+    </section>
+    <section class="panel" id="draft">
+      <div class="between"><h2><span class="number">3</span><span id="title">待机</span></h2><span id="filename" class="filename">idle.png</span></div>
+      <div class="ref">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.8"/><path d="m4 18 5-5 4 4 3-3 5 5"/></svg>
+        <span id="reference"></span>
+      </div>
+      <label class="label" for="prompt">发给绘图 AI 的提示词</label>
+      <textarea id="prompt" readonly spellcheck="false"></textarea>
+      <div class="actions">
+        <button id="copy" class="primary"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="7" y="6" width="10" height="11" rx="2"/><path d="M12 4V2H5a2 2 0 0 0-2 2v9h2"/></svg>复制当前提示词</button>
+        <button id="saveAll">下载全部提示词 · TXT</button>
+      </div>
+      <p id="notice" role="status"></p>
+      <div id="quality"><strong>这张图重点看哪里</strong><p id="focus"></p></div>
+    </section>
+  </div>
+  <section class="panel" id="check">
+    <div class="checkhead">
+      <div><h2><span class="number">4</span>检查透明边缘和动作对齐</h2><p>可选多张 PNG。打字帧按上面的文件名保存，就能与基准帧叠加比较。</p></div>
+      <div class="row"><input type="file" id="files" accept=".png,image/png" multiple hidden><button id="choose" class="primary">选择 PNG 检查</button><button id="clear" disabled>清空</button></div>
+    </div>
+    <div class="review">
+      <div class="screen">
+        <canvas width="512" height="512" id="preview" aria-label="PNG 透明底、水平中线和底部参照线预览"></canvas>
+        <div id="empty"><span>竖线是中线，横线是落点</span></div>
+      </div>
+      <div>
+        <div id="previewMenu" hidden>
+          <select aria-label="预览文件" id="which"></select>
+          <label id="compareLabel"><input type="checkbox" id="compare" checked> <span id="compareText">叠加基准帧</span></label>
+        </div>
+        <p id="info" role="status">先做 idle.png 和 type.png，再补 left.png 与 right.png。用这四张试一次导入，确认风格、比例和键盘位置稳定后再扩展其他动作。</p>
+        <h3>还要用眼睛确认这三点</h3>
+        <ul>
+          <li>发梢、耳尖和袖口都留在画布里，透明区能透出棋盘格。白底和画在图里的棋盘格都不是真透明。</li>
+          <li>对比左右手帧，脸、肩、袖口和键盘外沿应重合。出现双影时，用同一张基准图局部重绘手指。</li>
+          <li>看清肩、肘、腕与手的连接。手指落在键帽上方，长发垂在手臂后，宽袖别盖住手指。边距检测无法判断手是否穿过键盘。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+  <section class="panel" id="export">
+    <div class="between"><h2><span class="number">5</span>打包并导入团栗</h2><button id="saveJson">下载 pack.json</button></div>
+    <ol>
+      <li>把每张图按提示词上方的名称保存为 PNG。动作包至少需要 <code>idle.png</code>，其余动作按需添加。所有素材和配置文件放在同一层。</li>
+      <li>可将下面的配置和图片放在一起。选择半身时建议下载配置，以便标明范围。角色名和范围会随上面的设置更新。</li>
+    </ol>
+    <code id="manifest"></code>
+    <ol start="3">
+      <li>右键桌宠，打开「形象与动作」，导入文件夹或 ZIP。预览待机、休息和打字，检查有无抖动或穿模，确认后再应用。</li>
+      <li>想先试样子，可以只导入一张 PNG。缺少的动作不会凭空生成，预览中不可用的姿势需要补图。没有合适动作时会保留可用的完整形象。</li>
+    </ol>
+    <aside>建议所有单帧统一为 1024 × 1024 像素。半身与全身分成两个文件夹。单个 PNG 不超过 24 MiB，最长边不超过 8192 像素，总像素不超过 4096²。ZIP 及解压后的素材总量各不超过 96 MiB。打包前移除参考原图、提示词和无关文件。</aside>
+  </section>
+  <footer>团栗 · 本页生成绘图提示词和配置文件，不会联网或自动生成图片。关闭前可下载 TXT 保留你的设定。</footer>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const groups = [
+  ["基础姿势", ["idle","sit","lie","prone"]],
+  ["打字与拍键", ["type","left","right","tap"]],
+  ["日常互动", ["wave","happy","blink","feed"]],
+  ["行走 · 成对制作", ["walk1","walk2"]],
+  ["姿势打字 · 成对制作", ["sit-left","sit-right","lie-left","lie-right","prone-left","prone-right"]]
+];
+// Each spec contains title, image reference, directions for two framing modes and review notes.
+const specs = {
+  idle:["待机","",
+    "正面自然站立，双臂放松，双手稍微离开身体两侧，视线朝前，嘴角微微上扬。双脚平稳着地，衣摆顺重力垂落。",
+    "正面半身自然待机，目视前方，微笑，双臂弯曲，双手松放在腰前，保留完整的手和手肘。腰下衣料形成整洁柔和的下缘。",
+    "这是全套素材的定妆照。先检查头身比例、左右配饰、手指、肩臂连接和下缘，确认后再做其他动作。"],
+  sit:["坐着","idle",
+    "在地面上自然坐着，脊背挺直，膝盖并拢略向一侧收起，衣摆铺在地面。双手自然叠放在膝上，双臂有支撑，视线平视。",
+    "近景坐姿，肩膀自然放松，身体略微前倾，双臂弯曲，手掌轻叠在画面内的膝上。膝盖和衣料圆润地收住画面下缘。",
+    "检查坐姿的重心、膝盖和手掌。手放在衣料上方，裙摆或衣料自然堆叠，别让坐姿变成被压扁的站姿。"],
+  lie:["侧躺","idle",
+    "朝观众侧躺熟睡，头在画面左边，脚在右边，膝盖轻弯，双手在脸颊下方轻叠成枕。眼睛合拢，两脚和头饰完整可见。头发顺着落地面向后散开。",
+    "侧卧熟睡的上半身近景，头在画面左边，双眼轻闭，双臂放松，双手交叠垫在脸颊下。用一角浅色软毯自然遮住腰以下，毯边与手肘构成画面下缘。",
+    "让绘图 AI 重新画侧卧骨架，检查头、手和胯的承重点。耳朵和头发应随重力落下，不要把直立图整体旋转。"],
+  prone:["趴着","idle",
+    "自然俯卧休息，脸在画面偏左，身体自然向右后方延展。双肘撑地，双手轻托脸颊，抬眼看观众，双腿放松。衣料自然覆盖身体，发丝落在身后。",
+    "从正前方略俯视趴着休息的上半身，双肘自然撑住身体，双手托腮，脸颊放松、眼睛睁开。手肘与垂下的袖口构成下缘，后腰被上身自然遮挡。",
+    "双肘与支撑面要接触，脸与手掌分界清楚。检查手指没有穿过下巴、头发或袖子。"],
+  type:["预备","idle",
+    "正面坐在一块小键盘后，腿自然收在身下，衣料向身体两侧铺开。双肩放松，双臂向前，左右手分别悬在各自半边的按键上方，手指自然弯曲。",
+    "正面半身，双肩放松，双臂自然弯曲伸向前方。左右手分别悬在键盘两侧按键上方，指尖与键帽之间留小缝隙。键盘前沿自然遮住腰部。",
+    "这是打字组基准。检查手指、袖口和键盘边界，键盘不能盖住手指。先确定这张，再以它局部重绘按键动作。"],
+  left:["左按","type","画面左侧的手用食指轻按左半边键帽，右侧手保持原位。","","与 type.png 叠加，除画面左侧指尖和对应键帽，其他轮廓应重合。"],
+  right:["右按","type","画面右侧的手用食指轻按右半边键帽，左侧手保持原位。","","与 type.png 叠加，除画面右侧指尖和对应键帽，其他轮廓应重合。"],
+  tap:["拍键","type","两手指尖同时向下轻拍各自前方的按键，掌根略悬空，按下的键帽略微下沉。","","只改变手指和少量键帽。两手各在一侧，手掌和手腕都留在键盘上方。"],
+  wave:["招手","idle","画面右侧的手抬到脸旁，掌心朝观众，手指自然分开，嘴角轻扬。另一只手保持参考图原来的姿势。","","手掌不要挡住眼睛和耳朵，手腕应从袖口中伸出，抬起的手臂与肩膀连贯。"],
+  happy:["欢呼","idle","眼睛弯成笑眼，嘴角上扬，两肘微屈，双手握成放松的小拳头举到肩膀两侧，为朋友欢呼。身体重心保持不动。","","两拳位置低于耳尖，手臂与头发分离，尽量维持原始人物高度。"],
+  blink:["眨眼","idle","以待机图原像素为底，仅局部修改眼睑与睫毛，双眼轻轻闭合，眉毛、脸型、微笑、肩膀、双手和所有衣物保持原样。","","与 idle.png 叠加，除眼睛外不应有明显双影。如果五官位置漂移，用局部重绘重新生成。"],
+  feed:["进食","idle","一只手将一块小巧的圆饼送到嘴边，嘴唇轻启，另一只手在下方自然托住。圆饼完整可辨，手指在饼边外侧，脸和眼睛无遮挡。","","食物应接触嘴边，手指围住食物，手腕自然弯曲。检查食物和手没有穿进面部。"],
+  walk1:["迈步一","idle","正面轻快迈步，画面左脚向前踏实，右脚稍向后抬起脚跟，画面右臂向前自然摆动，另一臂向后小幅摆动。衣摆随步幅轻动。","正面模拟行走时的半身摆臂，画面右手稍向前，左手略往后。双肩交替，头部平稳，手肘和手掌都完整可见。","两帧采用同一身高和下缘。长裙遮住脚时，通过手臂与裙摆的小幅变化表现步子。"],
+  walk2:["迈步二","walk1","以第一步为准换步，画面右脚向前踏实，左脚稍向后抬起脚跟，画面左臂向前摆。保持身高和头部稳定，配饰和衣物的位置不做镜像翻转。","接续第一帧，画面左手稍向前，右手略往后。肩膀自然交替，头部和腰线不动，配饰位置不做镜像翻转。","对照 walk1.png，身体中心和落点应稳定，只有手脚和衣摆随动作交替。"]
+};
+const variants = [
+  ["sit","坐姿","维持坐姿和重心，双手从膝盖上移到身前的低键盘上，衣摆在键盘后方。"],
+  ["lie","侧躺","保持头左身右的侧卧方向，眼睛睁开，头颈由一只小枕头支撑。双手从脸颊下方移到身体前侧的低键盘上，双肘有支撑。"],
+  ["prone","趴姿","保持俯卧方向和重心，眼睛睁开，双肘继续支撑身体，双手从脸颊下方自然前移到键盘上，头微微抬起。"]
+];
+for (const [base,label,posture] of variants) {
+  specs[base+"-left"] = [label+"左按",base,posture+"画面左侧的手轻按左半区键帽，右手指尖自然悬在键帽上方。","","姿势和头身比例应与休息图一致。这一帧决定该组键盘与腕部的位置，确认后再绘制右按。"];
+  specs[base+"-right"] = [label+"右按",base+"-left","画面左侧指尖回弹，画面右侧食指轻按右半区键帽，双腕位置不变。","","与同一姿势的左按帧叠加。只允许左右指尖和对应键帽变化，头发、衣摆和手腕都应稳定。"];
+}
+const faceFrames = {
+  "face-joy":["开心","弯起双眼，露出灿烂笑容"],
+  "face-sulky":["傲娇","视线略微移开，微微嘟嘴，双颊泛红"],
+  "face-shy":["害羞","眼神微垂，脸颊泛红，嘴角轻扬"],
+  "face-angry":["生气","眉头收紧，双眼认真，嘴角向下"],
+  "face-plead":["委屈","眼中微微含泪，眉尾下垂，轻抿嘴唇"],
+  "face-proud":["得意","挑眉眯眼，嘴角上扬，瞳孔闪光"],
+  "face-sleepy":["困倦","上眼睑下垂，轻轻打哈欠"],
+  "face-hungry":["贪吃","眼睛发亮，嘴巴微张，嘴角一滴口水"],
+  "face-surprise":["惊讶","眉毛抬高，睁大双眼，小圆嘴"],
+  "face-sad":["难过","眉毛下垂，低垂双眼，泪珠留在脸颊内"],
+  "face-deadpan":["无语","半闭眼，嘴巴抿成一条线"],
+  "face-love":["喜欢","眼里的高光变为爱心，双颊微红，微笑"],
+  "talk":["说话张口","只将嘴唇微微打开，口腔有深浅层次，眼睛和眉毛保持不变"]
+};
+groups.push(["可选 · 待机表情与口型",Object.keys(faceFrames)]);
+for(const [key,[label,detail]] of Object.entries(faceFrames)){
+  specs[key]=[label,"idle","使用 idle.png 的原画布局部重绘，"+detail+"。只改脸部指定位置，保留完整人物和原始透明区域。","","与 idle.png 叠加，除表情外完全重合。轮廓宽高比差异超过 4% 会暂停此帧。"];
+}
+const facial = id => Object.prototype.hasOwnProperty.call(faceFrames,id);
+const keys = groups.flatMap(group=>group[1]);
+const keyFrames = ["left","right","tap","sit-right","lie-right","prone-right"];
+const isKeyboard = id => id==="type" || keyFrames.includes(id) || id.endsWith("-left");
+const second = id => facial(id) || keyFrames.includes(id) || id==="blink" || id==="walk2";
+let current = "idle";
+function state(){
+  return {
+    name:$("name").value.trim() || "新伙伴",
+    body:document.querySelector("input[name=body]:checked").value,
+    traits:$("identity").value.trim() || "完全沿用参考图中的外观、材质、服饰和色彩"
+  };
+}
+const sourceName = id => specs[id][1] ? specs[id][1]+".png" : "原始角色参考图";
+function promptFor(id,s){
+  const [title,base,full,half] = specs[id], lines=[];
+  const mode = s.body==="half" ? "半身" : "全身";
+  lines.push("为桌面宠物「"+s.name+"」制作一张"+mode+"动作帧，动作是"+title+"。以我上传的"+sourceName(id)+"为唯一角色参考。");
+  lines.push("保持同一个角色的脸、身材比例、发型、服装、配饰左右位置、画风和光照。"+s.traits);
+  if(keyFrames.includes(id)){
+    lines.push("使用参考图的原画布局部重绘，仅允许修改手指和接触的键帽。固定脸、身体姿势、发丝、整条手臂、袖口、手腕、键盘和相机。所有左右均以看图人的方向为准。");
+  }
+  lines.push(s.body==="half" && half ? half : full);
+  if(isKeyboard(id)){
+    if(!keyFrames.includes(id)){
+      lines.push("只画一块哑光浅色小键盘，正面略俯视，无文字，水平居中，宽约画面六成，前沿落在画布高度的90%。沿用参考图姿势，必要时微调手肘让两手自然够得到按键。");
+    }
+    lines.push("键盘与人物一起画进同一张图。发丝在身后，袖边退到手腕后，手掌在键盘上方，按下时只有指尖接触键帽。保留指缝，不让手指穿过键面。");
+  }else if(id!=="blink"&&!facial(id)){
+    lines.push("保持肩、肘、腕自然相连，左右各一只手，手腕从袖口自然伸出。长发、飘带和袖边不能穿过手臂。不要画键盘。");
+  }
+  if(keyFrames.includes(id)||id==="blink"||facial(id)){
+    lines.push("原图所有轮廓和透明留白的位置不动。禁止重新取景、缩放、重画脸或添加物件。");
+  }else{
+    lines.push(s.body==="half" ? "头顶到腰部的构图，耳尖、肩、双臂和两手都完整可见。下缘由衣物或已有前景自然收住，不增加腿脚，不在手肘或手掌处裁切。" : "从耳尖到脚底或完整衣摆全都入画，保留发梢、袖边和飘带，服装自然覆盖身体。");
+    lines.push("使用正交感镜头。整体轮廓中心对齐画面宽度50%，最下方接触点对齐高度90%，上方和两侧各留至少6%透明边距。保持各帧比例稳定，不拉伸，不旋转整个角色。");
+  }
+  lines.push("输出一张 1024 × 1024 的 RGBA 透明 PNG。单人单帧，人物和道具完整一体。禁止白底、假棋盘格、地面、投影、文字、水印、边框、多视图、多余肢体和分离的手。");
+  return lines.join("\n\n");
+}
+function packJSON(s){return JSON.stringify({name:s.name,body:s.body},null,2)}
+function exportText(s){
+  const content = ["团栗 · "+s.name+" · "+(s.body==="half"?"半身":"全身")+"角色动作提示词",
+    "每次只生成一个动作。先确定 idle.png，再按下面的参考文件逐张制作。打字、眨眼、表情和口型尽量使用局部重绘。",
+    "动作包必需 idle.png。可选文件 pack.json 的内容如下。",packJSON(s)];
+  for(const id of keys) {
+    content.push("————————————————————\n"+id+".png    "+specs[id][0]+"\n上传参考图  "+sourceName(id),
+      promptFor(id,s),"出图检查  "+specs[id][4]);
+  }
+  content.push("把 PNG 和可选的 pack.json 放在同一文件夹，右键桌宠打开「形象与动作」，导入文件夹或 ZIP 后预览并应用。");
+  return content.join("\n\n").replace(/\r?\n/g,"\r\n");
+}
+function update(){
+  const s=state();
+  $("bodyHelp").textContent=s.body==="half"?"半身保留完整手臂，以袖口、衣料或键盘自然收边。":"全身从耳尖到脚底都留出透明边距。";
+  $("title").textContent=specs[current][0]; $("filename").textContent=current+".png";
+  $("prompt").value=promptFor(current,s); $("prompt").scrollTop=0;
+  $("focus").textContent=specs[current][4]; $("manifest").textContent=packJSON(s);
+  $("reference").textContent = current==="idle" ? "上传原始角色参考图。先完成待机图，以后每个动作都用同一角色做参考。" :
+    "上传已完成的 "+sourceName(current)+"。"+ (second(current)?"用上一张图做局部重绘，未改变的部位保持原位。":"保留同一张脸、头身比例、材质和衣饰细节。");
+  $("notice").textContent="";
+  document.querySelectorAll("[data-pose]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.pose===current)));
+}
+for(const [index,[group,ids]] of groups.entries()){
+  const set=document.createElement("div");
+  set.className="poseGroup"; set.setAttribute("role","group"); set.setAttribute("aria-label",group);
+  if(index!==4){
+    const label=document.createElement("h3"); label.textContent=group; set.appendChild(label);
+  }
+  for(const id of ids){
+    const button=document.createElement("button");
+    button.type="button"; button.dataset.pose=id; button.textContent=specs[id][0];
+    const code=document.createElement("small");code.textContent=id;button.appendChild(code);
+    button.title=id+".png";button.addEventListener("click",()=>{
+      current=id;update();
+      if(window.matchMedia("(max-width: 880px)").matches) $("draft").scrollIntoView({block:"start"});
+    });
+    set.appendChild(button);
+  }
+  $(index===4?"pairGroup":"poses").appendChild(set);
+}
+document.querySelectorAll("#name,#identity,input[name=body]").forEach(el=>el.addEventListener("input",update));
+$("copy").addEventListener("click",async()=>{
+  const area=$("prompt"),id=current;
+  let copied=false;
+  try{await navigator.clipboard.writeText(area.value);copied=true}catch(err){
+    area.focus();area.select();
+    try{copied=document.execCommand("copy")}catch(e){}
+  }
+  if(id===current)$("notice").textContent=copied?"已复制，生成后请保存为 "+id+".png。":"已选中提示词，请按 Ctrl + C 复制。";
+});
+function download(name,contents,type){
+  const url=URL.createObjectURL(new Blob([contents],{type:type+";charset=utf-8"}));
+  const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);
+  a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+$("saveAll").addEventListener("click",()=>{
+  download("团栗-"+(state().body==="half"?"半身":"全身")+"动作提示词.txt","\ufeff"+exportText(state()),"text/plain");
+  $("notice").textContent="已生成 "+keys.length+" 条提示词。前往浏览器下载列表查看。";
+});
+$("saveJson").addEventListener("click",()=>download("pack.json",packJSON(state()),"application/json"));
+update();
+
+// Image inspection stays inside the tab. Nothing is uploaded or written to the source images.
+const canvas=$("preview"), pen=canvas.getContext("2d");
+const loaded=new Map();
+const intro=$("info").textContent;
+let failures=[],generation=0;
+function setInfo(value,warning){
+  $("info").classList.toggle("warn",warning);
+  $("info").textContent=value;
+}
+function paint(){
+  pen.clearRect(0,0,512,512);
+  const item=loaded.get($("which").value);
+  $("empty").hidden=!!item;
+  $("previewMenu").hidden=!item;
+  $("clear").disabled=!item&&!failures.length;
+  if(!item){setInfo(failures.length?failures.join("\n"):intro,!!failures.length);return}
+  const {id,w,h,x,y,top,bottom,left,right,blank,opaque,mini,name}=item;
+  const reference=specs[id]&&second(id)?loaded.get(specs[id][1]):null;
+  $("compareLabel").hidden=!reference;
+  const compare=!!reference&&$("compare").checked;
+  if(reference)$("compareText").textContent="叠加 "+reference.name;
+  const draw=i=>pen.drawImage(i.mini,(512-i.x)/2,(512-i.y)/2,i.x,i.y);
+  if(compare){pen.globalAlpha=1;draw(reference);pen.globalAlpha=.55}
+  draw(item);pen.globalAlpha=1;
+  const issues=[];
+  if(!keys.includes(id))issues.push("文件名还没有对应动作。导入动作包前请按提示词上的英文名称保存。");
+  if(w!==h)issues.push("画布不是正方形。建议同一组图片统一宽高。");
+  if(blank)issues.push("未检测到有效人物，请确认透明通道和图片内容。");
+  else if(opaque)issues.push("画布四周看起来不透明，请确认导出时保留了真实透明背景。");
+  else {
+    if(Math.min(left,1-right,top,1-bottom)<.012)issues.push("轮廓贴近边缘，请检查发梢、耳尖和手指是否被截断。");
+    if(Math.abs((left+right)/2-.50)>.05)issues.push("轮廓中心偏离竖线，请检查人物位置。");
+    if(Math.abs(bottom-.90)>.035)issues.push("底部落点偏离横线，切帧时可能跳动。");
+  }
+  if(reference){
+    if(w!==reference.w||h!==reference.h)issues.push("画布尺寸与基准帧不同。");
+    if(["top","bottom","left","right"].some(k=>Math.abs(item[k]-reference[k])>.02))issues.push("轮廓边界与基准帧偏差超过 2%，请检查头顶、衣角和落点。");
+  }else if(second(id))issues.push("再选择 "+sourceName(id)+"，即可叠加两帧比较。");
+  const stats=blank||opaque?"":"   ·   中心 "+Math.round((left+right)*50)+"%   ·   底部 "+Math.round(bottom*100)+"%";
+  const message=w+" × "+h+" px"+stats+"\n"+(issues.length?issues.join("\n"):"未发现明显边距问题，请继续检查遮挡。");
+  setInfo([message,...failures].join("\n"),!!issues.length||!!failures.length);
+}
+async function inspect(file){
+  if(!/\.png$/i.test(file.name)||file.size>24*1024*1024)throw Error("请选用不超过 24 MiB 的 PNG。");
+  const header=new DataView(await file.slice(0,24).arrayBuffer());
+  if(header.byteLength<24||header.getUint32(0)!==0x89504e47||header.getUint32(4)!==0x0d0a1a0a||header.getUint32(12)!==0x49484452)throw Error("PNG 文件头无效。");
+  const w=header.getUint32(16), h=header.getUint32(20);
+  if(!w||!h||w>8192||h>8192||w*h>16777216)throw Error("尺寸超限，建议改用 1024 × 1024 PNG。");
+  const scale=512/Math.max(w,h),x=Math.max(1,Math.round(w*scale)),y=Math.max(1,Math.round(h*scale));
+  const mini=document.createElement("canvas");mini.width=x;mini.height=y;
+  const context=mini.getContext("2d",{willReadFrequently:true});
+  const bitmap=await createImageBitmap(file);
+  try{context.drawImage(bitmap,0,0,x,y)}finally{bitmap.close()}
+  const pixels=context.getImageData(0,0,x,y).data;
+  let top=y,bottom=0,left=x,right=0,count=0;
+  for(let i=0;i<y;i++)for(let j=0;j<x;j++){
+    if(pixels[(i*x+j)*4+3]<24)continue;
+    count++;top=Math.min(top,i);bottom=Math.max(bottom,i+1);
+    left=Math.min(left,j);right=Math.max(right,j+1);
+  }
+  return {id:file.name.toLowerCase().slice(0,-4),name:file.name,w,h,x,y,mini,
+    top:top/y,bottom:bottom/y,left:left/x,right:right/x,blank:!count,opaque:count>.98*x*y};
+}
+$("choose").addEventListener("click",()=>$("files").click());
+$("which").addEventListener("change",paint);
+$("compare").addEventListener("change",paint);
+$("clear").addEventListener("click",()=>{
+  generation++;loaded.clear();failures=[];$("which").replaceChildren();$("files").value="";paint();
+});
+$("files").addEventListener("change",async()=>{
+  const files=Array.from($("files").files);
+  if(!files.length)return;
+  const gen=++generation;
+  $("files").value="";$("clear").disabled=false;failures=[];
+  let target="";
+  for (const file of files){
+    if(gen!==generation)return;
+    if(loaded.size>=24&&!loaded.has(file.name.toLowerCase().slice(0,-4))){
+      failures.push("一次最多可预览 24 张图片。可清空后继续。");break;
+    }
+    setInfo("正在本机读取 "+file.name+"…",false);
+    try{
+      const item=await inspect(file);
+      if(gen!==generation)return;
+      loaded.set(item.id,item);
+      if(!target||keyFrames.includes(item.id))target=item.id;
+    }catch(error){
+      if(gen!==generation)return;
+      failures.push(file.name+" · "+(error.name==="Error"?error.message:"无法读取，请确认图片完好。"));
+      if(failures.length>=4)break;
+    }
+  }
+  const menu=$("which");menu.replaceChildren();
+  loaded.forEach(item=>menu.add(new Option(item.name,item.id)));
+  if(loaded.has(current))menu.value=current;else if(target)menu.value=target;
+  paint();
+});
+</script>
+</body>
+</html>

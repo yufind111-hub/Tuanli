@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>团栗 · AI 模型下载指南</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf6ed;color:#3d342e;font:16px/1.72 "Microsoft YaHei UI","PingFang SC",sans-serif}main{max-width:870px;margin:auto;padding:42px 22px 60px}
+header,section{border-radius:22px;margin-bottom:18px;padding:26px 32px}header{color:#fffdf4;background:#16695f}section{background:white;border:1px solid #e9dfd0}
+h1,h2,h3,p,ul,ol{margin:0}h1{font-size:clamp(25px,5vw,34px);line-height:1.3;margin:12px 0}h2{font-size:21px;line-height:1.5;color:#195e55;margin-bottom:10px}h3{font-size:16px;color:#7b5730}
+li+li,p+p,ol,ul,details,h3{margin-top:10px}ol,ul{padding-left:1.5em}a,summary{color:#116c62;text-underline-offset:3px;font-weight:600;cursor:pointer}a:hover,a:focus{color:#874116}a:focus-visible,summary:focus-visible{outline:3px solid #e6a944}
+.tag{display:inline-block;font-size:13px;color:#70400f;background:#ffe299;border-radius:9px;padding:3px 10px;font-weight:bold;margin-right:8px}
+code{font: .93em/1.7 Consolas,monospace;user-select:all;overflow-wrap:anywhere;color:#254d46;background:#f2f7f4;padding:3px 6px;border-radius:5px}
+code.path{display:block;padding:10px 14px;margin:10px 0}strong{font-weight:600}.links{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}.links a{background:#1d7467;color:white;border-radius:10px;padding:8px 14px;text-decoration:none}.links a:hover{background:#15554b}
+small,footer{font-size:14px;color:#685d50}footer{padding:0 8px}details{padding-top:12px;border-top:1px solid #eee6da}details p{margin-top:10px}
+@media(max-width:600px){main{padding:16px 12px 32px}header,section{padding:20px}body{font-size:15px}.links a{width:100%;text-align:center}}
+</style>
+</head>
+<body><main>
+<header>
+<span class="tag">团栗 5.0</span> Windows x64
+<h1>AI 模型下载指南</h1>
+<p>桌宠安装包不含大模型或语音模型。日常陪伴、投喂、玩球和节日庆祝都能直接使用。想和当前伙伴自由聊天时，任选下面一种方式即可。</p>
+</header>
+<section><details><summary>5.0 新功能 · 自主生活与情感陪伴</summary>
+<p>从「人设与记忆 → 情感与关系 → 自主陪伴」进入。左侧可预览吃点心、打盹、看云、玩毛线球、整理便签。点「确认修改」返回，再点「保存」。预览不会改变存档或调用模型。</p>
+<p>空闲时伙伴会根据性格、饱腹度和精力来选择活动。吃点心、打盹和玩球会改变状态，不自动增加互动奖励。整理便签仅是动画，不会操作你的文件。保留最近 6 次活动的类型和时间。需要启用空闲动作，聊天、固定姿势、专注和勿扰时暂停。</p>
+<p>逗弄后会闹别扭，安慰、摸头能帮它消气。熟悉之后，称呼、搭话间隔和邀请方式也会改变。若你直接说「我今天心情不好」，伙伴可以在次日 8 点至 22 点空闲时问候一次。说「好多了」或「别再问了」可以取消。问候只记类别和时间，聊天记录仍按原设置单独保存。需要开启记忆、情绪延续、共同回忆与主动搭话。</p>
+<p>模型主动生成话题默认关闭。打开主动搭话与桌面聊天回复后，可在「主动话题」为当前角色和服务单独启用。只支持本机离线或兼容接口。更换服务或模型后需要重新开启。Open-LLM-VTuber 继续用本机台词。</p>
+<p>开启后在 8 点至 22 点的空闲时间，可能向所选服务发送人设、当前状态和近 7 天内在同一配置下完成的最后一轮模型对话。升级后需先和模型聊一轮。不会附加记忆卡、草稿或整段聊天记录。同一轮对话只尝试一次。说「别再问了」可阻止用它开启话题。两次尝试至少间隔半小时，每个角色每天限 1、3 或 6 次，失败也计数。外部服务可能计费。遇到不适合使用的话题或服务不可用时改用本机台词。</p>
+</details></section>
+<section><details><summary>关窗或重启后继续聊天</summary>
+<p>团栗会为每位伙伴单独加密保存本机聊天记录，关闭聊天窗仍会释放离线模型内存。再点聊天，或重启团栗后重新选择原伙伴，即可查看近期消息。未发送的草稿只保留到退出团栗。</p>
+<p>编辑人设不会清屏。更换服务、模型或密钥后，先前的对话仍能查看，不会作为历史自动发送到新配置。原配置下通常只用最近四轮成功对话作为上下文。VTuber 的续聊取决于服务端。</p>
+<p>点右上角垃圾桶并确认可删除当前伙伴的本机聊天记录，不会删除长期记忆、其他伙伴的对话或第三方服务端的记录。旧版本已关闭的对话无法补回。</p></details></section>
+<section><details><summary>给伙伴自定义人设、语气和记忆</summary>
+<p>右键桌宠，点绿色的聊天按钮。打开聊天窗上方的「人设与记忆」，或从管理中心的「伙伴」页进入。每个内置角色和导入的形象分别保存设定。</p>
+<ol>
+<li>先选语气模板，再改人物背景、性格、怎么称呼你、口头禅、语气示例和开场白。填写示例可以帮助模型把握说话方式。</li>
+<li>比如给一位温柔的写作伙伴设定「在月桂树下开书屋的兔耳小仙子，耐心但不说教」。语气可以写「用短句。先听完，再问我想听建议还是只想被陪伴」。示例可以写「稿子先放一旁，你已经认真写了很久。要不要一起看看最喜欢的那一段？」</li>
+<li>「底色与铁律」可分别设置核心信念、情感偏好、相处方式、禁用表达、亲昵称呼和回复上限。模型负责理解语气，本机会检查生成文字中的禁用表达与长度。规则越简短，小模型越容易遵循。</li>
+<li>「记忆卡片」可编辑分类、重要度、置顶、隐私和日期。每个角色最多 512 张，包含归档在内，每张最多 160 字。「记住我喜欢乌龙茶」「你记得什么」「忘记上一条」由本机处理，不用启动模型。</li>
+<li>聊天时，本机按中文表达识别可能的偏好、计划或共同经历。点绿色的「记下」才保存，点「跳过」或发送下一条会放弃候选。确认更改名字、生日或相反的喜好后，旧记录会归档。在「记忆档案」可以关闭建议、搜索旧记录或恢复并置顶。分类或日期不准时，可在卡片中修正。</li>
+<li>清晰度依据类别、重要度和上次提及日期变化。核心、情感、置顶卡片会保留。普通卡片清晰度降到零或日期过去后转入档案，不再参与聊天。旧版没有日期的卡片默认置顶。归档不会删除原文。</li>
+<li>「作息与动作」按电脑时间切换七个时段。每个时段都能改开始时间、名称、动作和勿扰。空闲时按作息做动作，素材不支持时沿用可用姿势。勿扰时暂停主动搭话和提醒，仍能手动聊天。</li>
+<li>说「记住我星期五要去面试」后，可以在卡片里核对日期。开启主动搭话和共同回忆时，前一晚可能收到问候。当天 7 至 18 点提醒，18 至 23 点跟进。仅在该伙伴运行、可见、空闲且非勿扰时生效，不能代替闹钟。确认「我面试通过了」后会归档当天相关计划。</li>
+<li>「情感与关系」显示六项状态。点「状态规则」可按情绪修改说话方式、持续时间和使用亲昵称呼的亲密度。可关闭情绪延续或桌面回忆。心情与相处进度按角色保存，聊天原文不会自动归档。</li>
+<li>「角色分享」导出可读的 ZIP，包含人设、规则和作息，也可勾选自定义动作素材。卡片、私人称呼、关系进度和服务设置不在包里。请检查自由填写的文字和图片再分享。收到带动作的包后，先从「形象与动作」导入，再在「角色分享」选择同一个包导入人设，检查草稿后保存。</li>
+<li>「互动与模型」里可以设置主动搭话频率，决定是否随对话做动作，或为当前伙伴指定已安装的离线模型和当前接口的模型名。</li>
+</ol>
+<p>普通消息、人设、作息和当前状态随聊天发给选用的服务。只有在「记忆档案」里授权当前服务后，才会附上最多三张相关记忆。私密和仅本机的卡片不会自动附给外部模型，也不会出现在桌面气泡里。私密资料请直接在卡片里录入，普通消息里写的原文仍会发给当前服务。</p>
+</details></section>
+<section>
+<h2>方式一　让团栗帮你安装</h2>
+<ol>
+<li>右键桌宠，点绿色的「聊聊」按钮，打开右上角「聊天设置」，选「本机离线」。</li>
+<li>点「一键安装模型」，挑一款，点<strong>「安装并使用」</strong>。第一次可选通义千问 3 · 1.7B。已有模型能聊天的话可以直接用。</li>
+<li>等待进度条走完。缺少运行库时会先从 GitHub 下载约 28 MB。模型优先从魔搭获取，必要时尝试 Hugging Face。下载中可以暂停，下次重新打开选择同一款继续安装。</li>
+<li>看到「已启用并保存」后点「完成」，发一句「你好」。第一次回复需要加载模型。聊天在本机进行，无需填写密钥。</li>
+</ol>
+<p>只需安装一款。点每款旁边的「下载地址」可复制模型和运行库链接。「切换使用」可重新启用已下载的模型，原有模型也会保留。切换会清空当前聊天窗口。</p>
+<details><summary>查看四款模型和下载地址</summary>
+<ul>
+<li><a href="https://modelscope.cn/models/Qwen/Qwen3-1.7B-GGUF/resolve/master/Qwen3-1.7B-Q8_0.gguf">通义千问 3 · 1.7B</a>　1.83 GB，适合日常陪聊。<a href="https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/blob/main/Qwen3-1.7B-Q8_0.gguf">来源与校验值</a></li>
+<li><a href="https://modelscope.cn/models/Qwen/Qwen3-0.6B-GGUF/resolve/master/Qwen3-0.6B-Q8_0.gguf">通义千问 3 · 0.6B</a>　639 MB，适合简单问候。<a href="https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/blob/main/Qwen3-0.6B-Q8_0.gguf">来源与校验值</a></li>
+<li><a href="https://modelscope.cn/models/unsloth/DeepSeek-R1-Distill-Qwen-1.5B-GGUF/resolve/master/DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf">DeepSeek R1 · 1.5B</a>　1.12 GB，Qwen 蒸馏版，使用 Unsloth 的量化文件。<a href="https://huggingface.co/unsloth/DeepSeek-R1-Distill-Qwen-1.5B-GGUF/blob/main/DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf">来源与校验值</a></li>
+<li><a href="https://modelscope.cn/models/Qwen/Qwen3-4B-GGUF/resolve/master/Qwen3-4B-Q4_K_M.gguf">通义千问 3 · 4B</a>　2.50 GB，适合内存较充裕的电脑。<a href="https://huggingface.co/Qwen/Qwen3-4B-GGUF/blob/main/Qwen3-4B-Q4_K_M.gguf">来源与校验值</a></li>
+</ul>
+<p>团栗会自动核对文件校验值。已下载的模型和暂停时保留的文件放在下列目录。</p>
+<code class="path">%LOCALAPPDATA%\Tuanli\engines\4.0.0\ai\models</code>
+</details>
+<h3>手动安装备用方法</h3>
+<p>若网络无法自动下载，可以手动安装千问模型和 Windows CPU 运行库。建议预留 3 GB 磁盘空间。</p>
+<div class="links">
+<a href="https://modelscope.cn/models/Qwen/Qwen3-1.7B-GGUF/resolve/master/Qwen3-1.7B-Q8_0.gguf">下载千问 1.7B · 约 1.83 GB</a>
+<a href="https://github.com/ggml-org/llama.cpp/releases/download/b13435/llama-b13435-bin-win-cpu-x64.zip">下载 x64 运行库 · 约 28 MB</a>
+</div>
+<ol>
+<li>退出团栗。按 <strong>Win + R</strong>，输入 <code>%LOCALAPPDATA%\Tuanli</code>，按回车。依次新建缺少的文件夹，最终目录如下。
+<code class="path">%LOCALAPPDATA%\Tuanli\engines\4.0.0\ai\runtime</code></li>
+<li>把运行库 ZIP 解压，将 <code>llama-server.exe</code> 和同目录的 DLL 等文件一起放进上面的 <code>runtime</code> 文件夹。不要多套一层文件夹。</li>
+<li>在资源管理器里显示文件扩展名，将下载的 <code>Qwen3-1.7B-Q8_0.gguf</code> 重命名为 <code>bob.gguf</code>，放在 <code>llama-server.exe</code> 旁边。已有同名文件请先备份。</li>
+<li>打开团栗，右键桌宠，点绿色的「聊聊」按钮。在聊天设置中选择「本机离线」。若之前用过其他款，点「一键安装模型」里的「切回原有模型」。</li>
+</ol>
+<details><summary>官方备用链接和文件校验值</summary>
+<p>模型可在 <a href="https://modelscope.cn/models/Qwen/Qwen3-1.7B-GGUF/files">魔搭模型库</a> 或 <a href="https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/tree/main">Hugging Face</a> 查找。运行库来自 <a href="https://github.com/ggml-org/llama.cpp/releases/tag/b13435">llama.cpp b13435 发布页</a>，文件名为 <code>llama-b13435-bin-win-cpu-x64.zip</code>。</p>
+<p>千问 Q8_0 原文件 SHA-256</p><code class="path">061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a</code>
+<p>Windows CPU 运行库 ZIP 的 SHA-256</p><code class="path">370cb8d2d0c1735a5fb83eec6d4a6916f39566b9fbb864baee9f0d409b47189c</code>
+<small>旧版本已装好的量化模型和上述原文件大小、校验值不同，仍可继续使用。</small>
+</details>
+</section>
+<section>
+<h2>方式二　用 Ollama 管理模型</h2>
+<p>适合已在用 Ollama 或想切换其他模型的用户。无需再下载方式一的文件。</p>
+<ol>
+<li>安装并运行 <a href="https://ollama.com/download/windows">Ollama for Windows</a>。参考 <a href="https://ollama.com/library/qwen3:1.7b">千问 1.7B 模型页</a>，在终端执行 <code>ollama pull qwen3:1.7b</code>。已有本机模型可以跳过下载。</li>
+<li>在聊天窗右上角打开设置，选择「兼容 OpenAI 的聊天接口」，接口地址填 <code>http://127.0.0.1:11434/v1</code>，模型名称填 <code>qwen3:1.7b</code> 或已有的本地模型名称，默认本地服务的密钥留空。点「完成」。</li>
+</ol>
+</section>
+<section>
+<h2>方式三　连接已有服务</h2>
+<p>已有 <a href="https://github.com/Open-LLM-VTuber/Open-LLM-VTuber/tree/v1.2.1">Open-LLM-VTuber</a> 时，先启动服务，再在聊天设置中选同名选项。默认本机地址为 <code>ws://127.0.0.1:12393/client-ws</code>。</p>
+<p>也可以选择兼容接口并填写已有服务商的 HTTPS 地址、模型名和密钥。聊天内容会发送给该服务，可能产生费用。填写完成后，团栗会在当前 Windows 账户下自动加密保存连接设置和密钥，重启后继续使用。更改接口地址会清空原密钥，也可以点「清除密钥」主动移除。</p>
+</section>
+<footer>本页不自动获取任何资源。只有点击链接或执行下载命令时才会访问相应站点。安装后可在「聊天窗口 → 聊天设置 → 模型下载指南」重新打开本页。</footer>
+</main></body>
+</html>

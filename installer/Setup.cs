@@ -16,14 +16,14 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("团栗安装程序")]
 [assembly: AssemblyProduct("团栗")]
-[assembly: AssemblyVersion("2.0.0.0")]
-[assembly: AssemblyFileVersion("2.0.0.0")]
+[assembly: AssemblyVersion("5.0.0.0")]
+[assembly: AssemblyFileVersion("5.0.0.0")]
 
 namespace TuanliInstaller
 {
     internal static class Setup
     {
-        internal const string Version = "2.0.0";
+        internal const string Version = "5.0.0";
         const string Registration = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Tuanli";
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         const string Owner = "Tuanli.DesktopPet.1";
@@ -411,7 +411,7 @@ namespace TuanliInstaller
             DrawText(g, removing ? "和团栗说再见？" : updating ? "更新团栗" : "领团栗回家", Ink, 28, true,
                 new RectangleF(154, 45, 315, 48));
             DrawText(g, removing ? "将移除程序和快捷方式，保留你的设置。" :
-                updating ? "会保留你上次的偏好设置。" : "你敲键盘，它也跟着伸爪。", Soft, 14, false,
+                updating ? "保留你的伙伴、成长记录和偏好设置。" : "五位伙伴，和你一起过节。", Soft, 14, false,
                 new RectangleF(157, 90, 306, 26));
 
             using (var rule = new Pen(Color.FromArgb(238, 220, 198)))

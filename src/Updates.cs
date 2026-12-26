@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
@@ -17,7 +17,7 @@ namespace Tuanli {
         static byte[] Fetch(Uri uri,int limit){
             for(int hops=0;hops<4&&Allowed(uri);hops++){
                 var req=(HttpWebRequest)WebRequest.Create(uri);
-                req.AllowAutoRedirect=false;req.UserAgent="Tuanli/2.0";req.Timeout=15000;req.ReadWriteTimeout=10000;
+                req.AllowAutoRedirect=false;req.UserAgent="Tuanli/4.1";req.Timeout=15000;req.ReadWriteTimeout=10000;
                 using(var reply=(HttpWebResponse)req.GetResponse()){
                     if((int)reply.StatusCode>=300&&(int)reply.StatusCode<400){
                         uri=new Uri(uri,reply.Headers["Location"]);continue;

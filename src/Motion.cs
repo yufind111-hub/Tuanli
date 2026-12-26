@@ -43,7 +43,7 @@ namespace Tuanli
         public int Hour=12;
         public string Message;
         public double MessageUntil;
-        public void Say(string message){Message=message;MessageUntil=Time+4.5;}
+        public void Say(string message){DisplayWords(message,SpeechOrigin.Notice);}
         public void Choose(int value){
             if(value<0||value>(int)Companion.CustomB||value==(int)Friend)return;
             Friend=(Companion)value;
@@ -53,7 +53,7 @@ namespace Tuanli
         public double DressAge {get{return Time-dressAt;}}
         double dressAt=-10;
         public void Dress(int theme){
-            if(theme<0||theme>7||theme==Theme)return;
+            if(theme<0||theme>9||theme==Theme)return;
             Theme=theme; dressAt=Time;
             sounds.Play(Mood.Dress);
         }

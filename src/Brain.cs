@@ -5,7 +5,7 @@ namespace Tuanli
     internal enum Mood
     {
         Idle, Pet, Happy, Poke, Sad, Angry, Feed, Lick, Yawn, Sleep, Wake, Look, Drag,
-        Five, Tail, Stretch, Play, Dress, Drop, Bounce
+        Five, Tail, Stretch, Play, Dress, Drop, Bounce, Chimes, Midnight, Spring
     }
 
     // Controller and animator run on the same UI thread. All clocks are seconds
@@ -39,6 +39,7 @@ namespace Tuanli
             get
             {
                 if (State == Mood.Sleep) return 1;
+                if (Event == Surprise.Break) return .87 * Ease(EventProgress/.22) * Ease((1-EventProgress)/.23);
                 if (fallingAsleep) return Ease((Progress - .7) / .3);
                 return droopAtEntry * (1 - Ease(phase / .135));
             }
@@ -54,6 +55,7 @@ namespace Tuanli
             get
             {
                 if (State != Mood.Idle && State != Mood.Look && !Playing) return 0;
+                if (Event == Surprise.Break) return Ease(EventProgress/.18) * Ease((1-EventProgress)/.16);
                 double t = Time - nextBlink;
                 return Ease(t / .055) * (1 - Ease((t - .074) / .11));
             }
@@ -64,6 +66,8 @@ namespace Tuanli
             {
                 if (State != Mood.Look) return 0;
                 double p = Progress;
+                if(PastimeNow==Pastime.Tidy)return .78;
+                if(PastimeNow==Pastime.Watch)return 1.5*Ease((p-.15)/.63)-.75;
                 return lookSide * (Ease(p / .15) - 1.84 * Ease((p - .42) / .17)
                                  + .84 * Ease((p - .81) / .19));
             }
@@ -72,6 +76,8 @@ namespace Tuanli
         {
             get
             {
+                if(PastimeNow==Pastime.Tidy)return .72;
+                if(PastimeNow==Pastime.Watch)return -.6;
                 return State != Mood.Look ? 0 : -.72 * Math.Sin(Progress * Math.PI)
                     + .24 * Math.Sin(Progress * Math.PI * 2);
             }
@@ -80,18 +86,21 @@ namespace Tuanli
         // Key indexes are animation coordinates chosen independently of user input.
         public int LeftKey { get; private set; }
         public int RightKey { get; private set; }
+        // These are screen coordinates. A busy mouse takes the screen-right
+        // hand, leaving the screen-left hand available for keystrokes.
+        partial void SeaDeskLayout(ref bool busy,ref double reach);
         public double LeftTap { get { return Hit(Time - leftHit); } }
         public double RightTap { get { return Hit(Time - rightHit) * (1 - MouseReach); } }
         public double MousePress { get { return Hit(Time - mouseHit); } }
-        public double MouseReach
+        public double MouseReach {get{bool busy;return HandReach(out busy);}}
+        double HandReach(out bool busy)
         {
-            get
-            {
-                if (Time >= mouseLeave) return 1 - Ease((Time - mouseLeave) / .21);
-                return reachAtArrival + (1 - reachAtArrival) * Ease((Time - mouseArrival) / .15);
-            }
+            double reach=Time>=mouseLeave?1-Ease((Time-mouseLeave)/.21):
+                reachAtArrival+(1-reachAtArrival)*Ease((Time-mouseArrival)/.15);
+            busy=Time<mouseLeave||reach>=.08;
+            SeaDeskLayout(ref busy,ref reach);
+            return reach;
         }
-
         static double Hit(double age)
         {
             return Ease(age / .043) * (1 - Ease((age - .072) / .109));
@@ -105,28 +114,55 @@ namespace Tuanli
         internal Brain(Random random)
         {
             this.random = random;
+            BondLevel=1; Joy=85;
             SleepAfter = 120;
             LeftKey = RightKey = 2;
             nextBlink = 1.6 + random.NextDouble() * 2;
             nextTrick = 6 + random.NextDouble() * 5;
         }
 
+        internal int PersonalPose {get;set;}
+        internal int AfterTouch {get;set;}
+        void PersonalGesture(int pose){
+            var save=Interacted;
+            try{
+                Interacted=null;
+                lastActivity=Time;
+                switch(pose){
+                    case 1:case 2:Enter(Mood.Pet,1.7);break;
+                    case 3:Enter(Mood.Angry,1.55);break;
+                    case 4:Enter(Mood.Happy,1.7);break;
+                    case 5:HighFive(1);break;
+                    case 6:Enter(Mood.Look,2.4);break;
+                    case 7:Enter(Mood.Poke,1.3);break;
+                    case 8:Enter(Mood.Yawn,1.9);break;
+                }
+                PersonalPose=pose;
+            }finally{Interacted=save;}
+        }
         void Enter(Mood mood, double length)
         {
+            if(PastimeNow!=Pastime.None&&!(PastimeNow==Pastime.Nap&&mood==Mood.Sleep))PastimeNow=Pastime.None;
+            PersonalPose=AfterTouch=0;
+            if(mood!=Mood.Idle)CancelParty();
             Mood previous = State;
             if(mood!=Mood.Play)Holding=false;
             droopAtEntry = Drowsiness;
+            afterMeal = mood == Mood.Happy && previous == Mood.Feed;
+            if (mood != Mood.Idle || surprise == Surprise.Signature) surprise=Surprise.None;
             State = mood;
+            MoodFace(mood,length);
             duration = length;
             phase = 0;
             if (mood != Mood.Yawn) fallingAsleep = false;
             if (mood != Mood.Idle)
             {
                 leftHit = rightHit = mouseHit = mouseLeave = -10;
+                ResetSeaMouse();
                 effort=0;
             }
             if (mood == Mood.Idle)
-                nextTrick = Time + 8 + random.NextDouble() * 11;
+                nextTrick = Time + (8 + random.NextDouble() * 11) * rhythms[(int)Nature];
 
             if (mood != Mood.Pet) distanceStroked = 0;
             if (mood != Mood.Poke && mood != Mood.Sad && mood != Mood.Angry && mood != Mood.Idle)
@@ -143,6 +179,7 @@ namespace Tuanli
             Time += dt;
             effort=Math.Max(0,effort-dt*5);
             StepMotion(dt);
+            AdvanceActivity();
             if (Time >= nextBlink + .184)
                 nextBlink = Time + 2.1 + random.NextDouble() * 3.2;
 
@@ -154,7 +191,7 @@ namespace Tuanli
             }
             else phase += dt;
 
-            if (IsAmbient && !fallingAsleep && SleepAfter > 0 && Time - lastActivity >= SleepAfter)
+            if (!WaitingForWords && PastimeNow==Pastime.None && IsAmbient && !fallingAsleep && SleepAfter > 0 && Time - lastActivity >= SleepAfter)
             {
                 BeginNap(false);
                 phase = Math.Max(phase, Time - lastActivity - SleepAfter);
@@ -164,7 +201,8 @@ namespace Tuanli
             while (duration > 0 && phase >= duration)
             {
                 double extra = phase - duration;
-                if (State == Mood.Pet || State == Mood.Feed)
+                if(AfterTouch>0)PersonalGesture(AfterTouch);
+                else if ((State == Mood.Pet && PersonalPose==0) || State == Mood.Feed)
                     Enter(Mood.Happy, 1.4);
                 else if (fallingAsleep)
                     Enter(Mood.Sleep, 0);
@@ -173,20 +211,7 @@ namespace Tuanli
                 phase = extra;
             }
 
-            if (State == Mood.Idle && Time >= nextTrick && Time - lastActivity > 4)
-            {
-                // Alternate quiet grooms and curious scans, with an occasional yawn.
-                int roll = random.Next(10);
-                Mood trick = roll < 4 ? Mood.Look : roll < 7 ? Mood.Lick : roll < 9 ? Mood.Stretch : Mood.Yawn;
-                if(Friend==Companion.Bee&&roll<6)trick=Mood.Stretch;
-                if(Friend==Companion.Whale&&roll<6)trick=Mood.Look;
-                if((Hour<6||Hour>=22||Weather==1)&&roll>=6)trick=Mood.Yawn;
-                if(Weather==2&&roll<3)trick=Mood.Look;
-                if (trick == lastTrick) trick = trick == Mood.Look ? Mood.Lick : Mood.Look;
-                lastTrick = trick;
-                lookSide = random.Next(2) == 0 ? -1 : 1;
-                Enter(trick, trick == Mood.Look ? 2.25 : trick == Mood.Lick ? 2.35 : trick == Mood.Stretch ? 2.8 : 1.9);
-            }
+            if (State == Mood.Idle&&!Party&&!WaitingForWords) Ambient();
         }
 
         public void Stroke(double distance)
@@ -232,6 +257,22 @@ namespace Tuanli
             if(!active) Drop();
         }
 
+        internal bool WaitingForWords {get;set;}
+        internal int ScheduleMode=-1;
+        internal bool QuietTime=false;
+        internal void RhythmGesture(int mode,bool happy){
+            if(State!=Mood.Idle||Party||Holding||Playing||Stride!=0||Time-lastActivity<5)return;
+            var reward=Interacted;
+            try{
+                Interacted=null;
+                if(mode==6||mode==2)BeginNap(false);
+                else if(happy)Enter(Mood.Happy,1.6);
+                else if(mode==0)Enter(Mood.Stretch,1.7);
+                else if(mode==4)Wave(1);
+                else if(mode==5)Enter(Mood.Look,1.6);
+            }finally{Interacted=reward;}
+        }
+        internal double IdleSeconds {get{return Time-lastActivity;}}
         public void Nap()
         {
             if (State == Mood.Drag || Sleeping) return;
@@ -263,6 +304,7 @@ namespace Tuanli
         bool AcceptInput(bool movement)
         {
             if (State == Mood.Drag) return false;
+            if(PastimeNow!=Pastime.None&&!movement)EndActivity();
             if (Sleeping)
             {
                 if (Time < napGuard) return false;
@@ -285,7 +327,9 @@ namespace Tuanli
         {
             if (!AcceptInput(false)) return;
             effort=Math.Min(8,effort+1);
-            if (rightNext && Time >= mouseLeave && MouseReach < .08)
+            Working(true);
+            bool busy;HandReach(out busy);
+            if (!busy && rightNext)
             {
                 RightKey = (RightKey + random.Next(1, 5)) % 5;
                 rightHit = Time;
@@ -299,9 +343,13 @@ namespace Tuanli
             }
         }
 
+        partial void SeaMouseInput(ref bool handled,bool click);
+        partial void ResetSeaMouse();
         public void Mouse(bool click)
         {
             if (!AcceptInput(!click)) return;
+            Working(false);
+            bool handled=false;SeaMouseInput(ref handled,click);if(handled)return;
             if (Time >= mouseLeave)
             {
                 reachAtArrival = MouseReach;

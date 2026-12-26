@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 namespace Tuanli
@@ -34,13 +34,15 @@ namespace Tuanli
             Shade(board,Accent,DarkAccent,260,347);
             Shape("M 52 331 L 70 270 L 304 265 L 323 330 C 322 335 317 336 310 336 L 65 336 C 58 336 56 335 52 331 Z",LightAccent);
             Shape(board,null,Ink,5.4f);
+            int leftColumn=b.LeftKey;
+            int rightColumn=5+b.RightKey;
             for(int j=0;j<4;j++){
                 float u=22.55f+j*.79f;
                 for(int i=0;i<10;i++) {
                     int len=(j==3&&i==2)?5:1;
                     float x=189+(i-5)*u;
                     float y=267+j*16;
-                    bool down=(j==1&&((b.LeftTap>.35 && i==b.LeftKey)||(b.RightTap>.35&&i==b.RightKey+5)));
+                    bool down=(j==1&&((b.LeftTap>.35 && i==leftColumn)||(b.RightTap>.35&&i==rightColumn)));
                     string col=down?"FF9186":(j==0&&i==0||j==3&&i==9)?"FFA782":
                         (j>0&&(i==0||i==9||j==3&&(i==1||i==8)))?Accent:len>1?"FFDA77":White;
                     float w=u*len-2;
@@ -68,6 +70,8 @@ namespace Tuanli
             End(m);
         }
         void Paw(int side,float x,float y,float lift,float swell,float angle,bool pads){
+            if(bobPair!=null){if(!cheering)BobArm(side,x,y,lift,swell,angle,pads);return;}
+            if(square){Glove(side,x,y,lift,swell,angle,pads);return;}
             if(friend!=Companion.Cat){Flipper(side,x,y,lift,swell,angle,pads);return;}
             float shoulder=side<0?118:293;
             float a=shoulder-11*side,c=shoulder+8*side;

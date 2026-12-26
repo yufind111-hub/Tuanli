@@ -57,12 +57,12 @@ namespace Tuanli{
         static void CheckWardrobe(){
             const int w=220,h=187;
             using(var art=new CatArt())
-            using(var sheet=new Bitmap(w*4,h*6))
+            using(var sheet=new Bitmap(w*5,h*6))
             using(var dest=Graphics.FromImage(sheet))
             using(var tile=new Bitmap(w,h))
             using(var g=Graphics.FromImage(tile)){
                 dest.Clear(Color.FromArgb(255,248,234));
-                for(int i=0;i<3;i++)for(int j=0;j<8;j++)
+                for(int i=0;i<3;i++)for(int j=0;j<10;j++)
                 using(var b=new Brain(new Random(90))){
                     b.Friend=(Companion)i;b.Theme=j;
                     for(int k=0;k<72;k++){
@@ -73,7 +73,7 @@ namespace Tuanli{
                         b.Tick(.1);
                         g.Clear(Color.Transparent);
                         art.Frame(g,w,h,b,0,0);
-                        if(k==0)dest.DrawImageUnscaled(tile,j%4*w,(i*2+j/4)*h);
+                        if(k==0)dest.DrawImageUnscaled(tile,j%5*w,(i*2+j/5)*h);
                         if(tile.GetPixel(w/2,h/2).A==0)throw new Exception("Missing face");
                         for(int n=0;n<w;n++){
                             if(tile.GetPixel(n,0).A>0||tile.GetPixel(n,h-1).A>0||
@@ -83,7 +83,7 @@ namespace Tuanli{
                     }
                 }
                 sheet.Save("build/friends.png");
-                Console.WriteLine("All 24 character and outfit combinations passed.");
+                Console.WriteLine("All 30 character and outfit combinations passed.");
             }
         }
     }

@@ -80,6 +80,7 @@ namespace Tuanli
                 case Mood.Dress: seconds=.65;break;
                 case Mood.Drop: seconds=.33;break;
                 case Mood.Tail: seconds=.56;break;
+                case Mood.Chimes:case Mood.Midnight:case Mood.Spring: seconds=2.35;break;
                 default: return null;
             }
 
@@ -109,7 +110,17 @@ namespace Tuanli
                     double white = rng.NextDouble() * 2 - 1;
                     breath += .14 * (white - breath);
                     double sample;
-                    if (mood == Mood.Pet)
+                    if(mood==Mood.Midnight)
+                        sample=Bell(t,523)+Bell(t-.32,659)+Bell(t-.64,784)+Bell(t-.96,1047)
+                               +.68*Bell(t-1.25,1568)+.64*Bell(t-1.25,784);
+                    else if(mood==Mood.Spring)
+                        sample=Pluck(t,392,.76)+Pluck(t-.14,440,.65)+Pluck(t-.29,523,.72)
+                              +Pluck(t-.56,659,.65)+Pluck(t-.72,587,.6)+Pluck(t-.89,659,.81)
+                              +Bell(t-1.21,784)+.6*Bell(t-1.21,392);
+                    else if(mood==Mood.Chimes)
+                        sample=Bell(t,659)+Bell(t-.22,988)+Bell(t-.44,1175)+Bell(t-.84,880)
+                              +Bell(t-1.06,988)+Bell(t-1.31,1319)+Bell(t-1.31,659)*.6;
+                    else if (mood == Mood.Pet)
                     {
                         // Two soft swells of a 25 Hz motor, with a little airy rasp.
                         // Higher harmonics let it read as a purr on small laptop speakers.
@@ -171,6 +182,11 @@ namespace Tuanli
             }
         }
 
+        static double Bell(double t,double frequency){
+            if(t<0||t>1.04)return 0;
+            double a=t*frequency*Tau;
+            return .14*Math.Min(1,220*t)*Math.Exp(-4.6*t)*(Math.Sin(a)+.32*Math.Sin(2.01*a)+.16*Math.Sin(3.97*a)*Math.Exp(-8*t));
+        }
         static double Pluck(double seconds, double frequencyHz, double duration)
         {
             if (seconds < 0 || seconds >= duration) return 0;

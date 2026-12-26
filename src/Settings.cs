@@ -10,6 +10,7 @@ namespace Tuanli
     internal sealed partial class Settings
     {
         readonly string Folder, FileName;
+        internal string AiFolder {get{return Folder;}}
         public Settings() : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Tuanli")) {}
         internal Settings(string directory){
             Folder=directory;
@@ -46,7 +47,7 @@ namespace Tuanli
                     case "top": y=n;break;
                     case "sound": Sound=n==1;break;
                     case "volume": if(n>=20&&n<=100&&n%20==0)Volume=n;break;
-                    case "theme": if(n>=0&&n<=7)Theme=n;break;
+                    case "theme": if(n>=0&&n<=9)Theme=n;break;
                     case "friend": if(n>=0&&n<=(int)Companion.CustomB)Friend=(Companion)n;break;
                     case "sync": Sync=n==1;break;
                     case "pinned": Top=n==1;break;

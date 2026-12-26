@@ -53,7 +53,7 @@ class ProductTests {
                 book.Elapse(DateTime.UtcNow.AddDays(31),false,true);
                 Check(book.Pets[0].Power==100&&book.Pets[0].Food==52,"bounded decay");
             }
-            Check(Pet.ParseRelease("https://github.com/yufind111-hub/Tuanli/releases/tag/v2.5.0").Minor==5&&Pet.ParseRelease("https://example.org/v3.0.0")==null,"release URL validation");
+            Check(Pet.ParseRelease("https://github.com/yufind111-hub/Tuanli/releases/tag/v2.5.0").Minor==5&&Pet.ParseRelease("https://example.org/v3.2.0")==null,"release URL validation");
             using(var b=new Brain()){
                 var trail=new Trail();
                 var area=new Rectangle(-1920,0,1920,990);var size=new Size(232,194);
@@ -82,6 +82,8 @@ class ProductTests {
                 }
                 Console.WriteLine("Active FPS sample "+(frames/watch.Elapsed.TotalSeconds).ToString("F1"));
                 b.Play(false);cfg.Book=new Life();
+                // This scenario checks an enabled daytime reminder, independent of the host clock.
+                Read<Character>(pet,"role").Data.UseClock=false;
                 b.Message=null;b.Hour=12;
                 pet.Command("center",0);Application.DoEvents();
                 var hub=Read<Studio>(pet,"hub");

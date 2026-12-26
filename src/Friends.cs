@@ -11,7 +11,8 @@ namespace Tuanli
 
         // Panel thumbnails share the actual head art and the chosen accessory.
         public void Profile(Graphics target,Companion who,int style,float x,float y,float size){
-            g=target;Prepare(g);friend=who;theme=style;
+            FaceInputs(null,0,0);g=target;Prepare(g);friend=who;theme=style;festival=Festival.None;
+            if(friend==Companion.Whale&&SeaArt.Ready){SeaProfile(x,y,size);return;}
             var frame=At(x,y+size*.065f,0,size/278,size/278);
             Face(Mood.Idle,0,0,0,0,0,0,0,0);
             End(frame);

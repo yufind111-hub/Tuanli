@@ -29,7 +29,8 @@ namespace Tuanli {
         static Color C(int n){return Color.FromArgb(unchecked((int)0xFF000000)|n);}
         static readonly Color ActionColor=C(0x227C69);
         int tab,focus=-1,hover=-1,history;
-        bool bag,drag;
+        bool bag,drag,picking;
+        int month,day;
         Point grip;
         float scale;
         Graphics g;
@@ -49,12 +50,14 @@ namespace Tuanli {
             timer.Start();
         }
         int second;
+        internal string CharacterName,CharacterTraits;
+        string CurrentName {get{return CharacterData.Short(CharacterName??book.Name(book.Selected),4);}}
         protected override void Dispose(bool disposing){
             if(disposing){timer.Dispose();art.Dispose();}
             base.Dispose(disposing);
         }
         public void Toast(string message){note=message;until=DateTime.Now.AddSeconds(3.2);Invalidate();}
-        internal void Page(int page){tab=page;focus=hover=-1;Invalidate();}
+        internal void Page(int page){tab=page;picking=false;focus=hover=-1;Invalidate();}
         int Find(Point p){return hits.FindIndex(h=>h.Rect.Contains((int)(p.X/scale),(int)(p.Y/scale)));}
         protected override void OnMouseMove(MouseEventArgs e){
             if(drag){
@@ -84,7 +87,7 @@ namespace Tuanli {
             a();if(!IsDisposed)Refresh();
         }
         protected override bool ProcessCmdKey(ref Message msg,Keys key){
-            if(key==Keys.Escape){Close();return true;}
+            if(key==Keys.Escape){if(picking)Page(3);else Close();return true;}
             if((key&Keys.KeyCode)==Keys.Tab&&hits.Count>0){
                 focus=(focus+((key&Keys.Shift)!=0?-1:1)+hits.Count)%hits.Count;
                 AccessibleName=hits[focus].Label;Invalidate();return true;
@@ -144,7 +147,8 @@ namespace Tuanli {
             TextAt("×",828,34,23,subtle,false,true);Area(808,15,40,40,"关闭",Close);
             Box(25,69,818,1,1,rule);
             if(tab==0)Home();else if(tab==1)Wardrobe();else if(tab==2)Growth();else Options();
-            if(note!=null&&DateTime.Now<until){
+            if(picking)BirthdayPicker();
+            else if(note!=null&&DateTime.Now<until){
                 Box(190,550,488,40,18,C(0x244D46));
                 TextAt(note,434,570,14,Color.White,true,true);
             }else note=null;
@@ -172,7 +176,7 @@ namespace Tuanli {
                     Dot(x,y,3,C(0xFFF8CE));Dot(x+4,y-3,3,Color.White);Dot(x+5,y+2,2,C(0xFCA546));
                 }
                 Box(46,109,143,33,16,Color.FromArgb(222,255,253,240));
-                TextAt((night?"晚安":"你好")+"，"+Life.Names[book.Selected],117,125,15,C(0x36534A),true,true);
+                TextAt((night?"晚安":"你好")+"，"+CurrentName,117,125,15,C(0x36534A),true,true);
                 var pet=g.Save();g.TranslateTransform(71,116);
                 art.Frame(g,352,300,actor,0,0);g.Restore(pet);
             }
@@ -187,15 +191,13 @@ namespace Tuanli {
             Meadow();
             int id=book.Selected;Care pet=book.Current;
             Box(486,90,356,340,22,tile,rule);
-            TextAt(Life.Names[id],514,128,25,ink,true);
-            Box(602,114,68,28,12,green);TextAt("Lv. "+pet.Level,636,128,14,mint,true,true);
-            bool done=book.LastDate==DateTime.Now.ToString("yyyyMMdd");
-            if(done)TextAt("今日已签到",765,128,14,mint,true,true);
-            else Button(705,110,115,36,"签到  +25",()=>send("daily",0),true);
-            TextAt(Life.Traits[id]+"   ·   "+pet.Wish,515,162,14,subtle);
+            TextAt(CurrentName,514,128,24,ink,true);
+            Box(619,114,68,28,12,green);TextAt("Lv. "+pet.Level,653,128,14,mint,true,true);
+            CheckIn(705,110);
+            TextAt(CharacterData.Short(CharacterTraits??actor.Trait,10)+"   ·   "+pet.Wish,515,162,14,subtle);
             int progress=pet.Level==100?50:pet.Bond%50;
             TextAt("亲密度   "+progress+" / 50",515,198,14,ink,true);
-            TextAt(pet.Level==100?"已满级":"下一等级",752,198,13,subtle);
+            TextAt(pet.Stage,782,198,13,mint,true,true);
             Box(515,216,297,9,5,soft);Box(515,216,297*progress/50,9,5,C(0xE67A7D));
             Meter(254,"饱食",pet.Food,C(0xF4A447));Meter(290,"心情",pet.Joy,C(0xEC8596));Meter(326,"精力",pet.Power,C(0x51B59D));
             Button(514,362,92,44,"投喂",()=>send("feed",1),true);
@@ -203,17 +205,19 @@ namespace Tuanli {
             Button(722,362,92,44,actor.Sleeping?"叫醒":"睡觉",()=>send("nap",actor.Sleeping?0:1));
             TextAt("我的伙伴",29,463,18,ink,true);
             TextAt("点击头像切换",130,464,13,subtle);
+            Button(441,443,129,35,"人设与记忆",()=>send("character",0),true);
+            Button(582,443,123,35,"聊一聊",()=>send("chat",0));
             Button(718,443,123,35,book.Group?"结束同屏":"一起登场",()=>send("group",0),book.Group);
             for(int i=0;i<5;i++){
                 int x=27+166*i,j=i;
-                bool exists=i<book.Count,chosen=id==i;
+                bool exists=i<book.Count,chosen=id==i&&actor.Skin==null;
                 Box(x,493,151,89,16,chosen?green:tile,chosen?mint:rule,chosen?2:1);
                 if(i<3)art.Profile(g,(Companion)i,book.Outfit,x+37,536,62);
                 else if(exists)Thumb(book.Pictures[i],x+38,535,58);
                 if(exists){
-                    TextAt(Life.Names[i],x+74,524,15,ink,true);
+                    TextAt(chosen?CurrentName:book.Name(i),x+74,524,15,ink,true);
                     TextAt(chosen?"陪伴中":"Lv. "+book.Pets[i].Level,x+74,550,13,mint);
-                    Area(x,493,151,89,Life.Names[i],()=>send("friend",j));
+                    Area(x,493,151,89,book.Name(i),()=>send("friend",j));
                 }else{
                     TextAt("＋",x+75,520,23,subtle,false,true);
                     TextAt("导入形象",x+75,552,14,subtle,false,true);
@@ -225,51 +229,103 @@ namespace Tuanli {
             float k=size/(float)Math.Max(pic.Width,pic.Height);
             g.DrawImage(pic,x-pic.Width*k/2,y-pic.Height*k/2,pic.Width*k,pic.Height*k);
         }
+        void CheckIn(int x,int y){
+            DateTime today=DateTime.Today;
+            if(String.CompareOrdinal(book.LastDate,Life.DateKey(today))>=0)
+                TextAt("今日已签到",x+57,y+18,14,mint,true,true);
+            else Button(x,y,115,36,"签到  +"+(25+Life.Bonus(book.ActiveStreak(today)+1)),()=>send("daily",0),true);
+        }
         void Wardrobe(){
             TextAt(bag?"我的背包":"装扮商店",29,113,22,ink,true);
-            TextAt("已收集 "+book.Items+" / 8",157,115,14,subtle);
+            TextAt("已收集 "+book.Items+" / "+Life.Styles.Length,157,115,14,subtle);
             Button(612,93,106,39,"全部装扮",()=>bag=false,!bag);
             Button(730,93,111,39,"我的背包",()=>bag=true,bag);
             int count=0;
-            for(int i=0;i<8;i++){
+            // Put both milestone gifts in the last column.
+            foreach(int i in new[]{0,1,2,3,8,4,5,6,7,9}){
                 if(bag&&!book.Has(i))continue;
-                int x=27+207*(count%4),y=152+202*(count/4),j=i;count++;
+                int x=27+165*(count%5),y=152+202*(count/5),j=i;count++;
                 bool wearing=i==book.Outfit,owned=book.Has(i);
-                Box(x,y,193,187,18,tile,wearing?mint:rule,wearing?2:1);
-                Dot(x+96,y+56,42,wearing?green:soft);
-                if(book.Selected<3)art.Profile(g,actor.Friend,i,x+96,y+56,95);
-                else{Thumb(actor.Picture,x+96,y+55,78);art.Badge(g,i,x+125,y+33,35);}
-                TextAt(Life.Styles[i],x+96,y+116,16,ink,true,true);
-                if(wearing)TextAt("正在佩戴",x+96,y+154,14,mint,true,true);
-                else Button(x+23,y+136,147,36,owned?"佩戴":Life.Prices[i]+" 金币解锁",()=>send(owned?"theme":"buy",j),!owned&&book.Coins>=Life.Prices[i]);
+                Box(x,y,154,187,18,tile,wearing?mint:rule,wearing?2:1);
+                Dot(x+77,y+56,42,wearing?green:soft);
+                if(book.Selected<3)art.Profile(g,actor.Friend,i,x+77,y+56,95);
+                else{Thumb(actor.Picture,x+77,y+55,78);art.Badge(g,i,x+106,y+33,35);}
+                if(i>=8){
+                    Box(x+8,y+9,38,20,9,C(0xFFE4AC));
+                    TextAt("稀有",x+27,y+19,12,C(0x8C4A19),true,true);
+                }
+                TextAt(Life.Styles[i],x+77,y+116,16,ink,true,true);
+                if(wearing)TextAt("正在佩戴",x+77,y+154,14,mint,true,true);
+                else if(!owned&&i>=8)Button(x+10,y+136,134,36,i==8?"连续签到 7 天":"伙伴达到 5 级",()=>Page(2));
+                else Button(x+10,y+136,134,36,owned?"佩戴":Life.Prices[i]+" 金币解锁",()=>send(owned?"theme":"buy",j),!owned&&book.Coins>=Life.Prices[i]);
             }
-            TextAt("每日签到得 25 金币，照顾伙伴得 2 金币。装扮由所有伙伴共享。",30,570,14,subtle);
+            TextAt("装扮由所有伙伴共享。达成成长目标后，稀有装扮会自动放进背包。",30,570,14,subtle);
         }
         void Growth(){
-            TextAt("成长足迹",28,115,22,ink,true);
-            TextAt("累计签到 "+book.Days+" 天     ·     互动 "+book.Visits+" 次",150,116,14,subtle);
-            for(int i=0;i<6;i++){
-                int x=27+i%2*201,y=153+i/2*145;
-                bool ok=book.Earned(i);
-                Box(x,y,186,130,17,tile,rule);
-                Dot(x+93,y+33,23,ok?green:soft);
-                art.Badge(g,new[]{1,2,7,4,5,6}[i],x+93,y+33,39);
-                if(!ok)Dot(x+93,y+33,24,Color.FromArgb(145,soft));
-                TextAt(Life.Awards[i]+(ok?"  ✓":""),x+93,y+75,15,ok?mint:ink,true,true);
-                TextAt(Life.Goals[i],x+93,y+103,13,subtle,false,true);
+            DateTime today=DateTime.Today;
+            Care pet=book.Current;
+            int earned=0;
+            for(int i=0;i<Life.Awards.Length;i++)if(book.Earned(i))earned++;
+            TextAt("成长足迹",28,113,22,ink,true);
+            TextAt("累计签到 "+book.Days+" 天     ·     互动 "+book.Visits+" 次     ·     已获成就 "+earned+" / "+Life.Awards.Length,149,115,14,subtle);
+            Box(27,145,398,110,18,green);
+            Dot(82,200,38,Color.FromArgb(160,tile));
+            if(book.Selected<3)art.Profile(g,actor.Friend,book.Outfit,82,200,84);
+            else Thumb(actor.Picture,82,200,66);
+            TextAt(book.Name(book.Selected)+"   ·   "+pet.Stage,137,173,17,ink,true);
+            TextAt("Lv. "+pet.Level+"    已相伴 "+pet.DaysTogether(today)+" 天",137,201,14,mint,true);
+            DateTime met;
+            bool anniversary=Life.ReadDate(pet.MetOn,out met)&&met.Year<today.Year&&met.AddYears(today.Year-met.Year)==today;
+            TextAt(anniversary?"今天是相伴 "+(today.Year-met.Year)+" 周年！":pet.Next,137,229,13,ink);
+            for(int i=0;i<Life.Awards.Length;i++){
+                int x=27+i%2*205,y=269+i/2*80;
+                bool ok=book.Earned(i),hidden=i==7&&!ok;
+                Box(x,y,193,69,15,tile,ok?mint:rule);
+                Dot(x+32,y+34,21,ok?green:soft);
+                if(hidden)TextAt("?",x+32,y+34,20,subtle,true,true);
+                else{
+                    art.Badge(g,new[]{1,2,7,4,5,6,8,9}[i],x+32,y+34,35);
+                    if(!ok)Dot(x+32,y+34,22,Color.FromArgb(145,soft));
+                }
+                TextAt(hidden?"隐藏成就":Life.Awards[i],x+63,y+22,15,ok?mint:ink,true);
+                TextAt(hidden?"同一天多陪陪它":Life.Goals[i],x+63,y+47,13,subtle);
+                if(ok){
+                    Dot(x+176,y+19,9,ActionColor);
+                    using(var pen=new Pen(Color.White,2))g.DrawLines(pen,new[]{new Point(x+172,y+19),new Point(x+175,y+22),new Point(x+180,y+16)});
+                }
             }
-            Box(434,153,406,420,18,tile,rule);
-            TextAt("陪伴日记",459,185,17,ink,true);
-            int pages=Math.Max(1,(book.Journal.Count+7)/8);
+            Box(442,145,399,153,18,tile,rule);
+            int streak=book.ActiveStreak(today);
+            bool done=book.LastDate==Life.DateKey(today);
+            int checkedCount=streak%7==0&&done?7:streak%7;
+            TextAt("连续签到 "+streak+" 天",464,176,17,ink,true);
+            CheckIn(705,158);
+            for(int d=1;d<=7;d++){
+                bool filled=d<=checkedCount,next=!done&&d==checkedCount+1;
+                int x=484+(d-1)*52;
+                Box(x-20,204,40,34,11,filled?ActionColor:next?green:soft,next?mint:Color.Transparent);
+                TextAt(d.ToString(),x,221,15,filled?Color.White:next?mint:subtle,true,true);
+                bool bonus=Life.Bonus(d)>0;
+                TextAt("+"+(25+Life.Bonus(d)),x,256,13,bonus?C(dark?0xFFD478:0xA05911):subtle,bonus,true);
+            }
+            TextAt("每 7 天一轮，漏签后从第 1 天开始。",464,280,12,subtle);
+            Box(442,312,399,266,18,tile,rule);
+            TextAt("陪伴日记",464,344,17,ink,true);
+            const int rows=5;
+            int pages=Math.Max(1,(book.Journal.Count+rows-1)/rows);
             history=Math.Min(history,pages-1);
-            Button(683,169,62,32,"上一页",()=>history=Math.Max(0,history-1));
-            Button(752,169,62,32,"下一页",()=>history=Math.Min(pages-1,history+1));
-            if(book.Journal.Count==0)TextAt("从摸摸头开始，记下第一件小事。",458,250,15,subtle);
-            for(int i=0;i<8&&history*8+i<book.Journal.Count;i++){
-                Dot(463,229+i*39,4,mint);
-                TextAt(book.Journal[history*8+i],478,229+i*39,13,ink);
+            Button(687,328,62,32,"上一页",()=>history=Math.Max(0,history-1));
+            Button(756,328,62,32,"下一页",()=>history=Math.Min(pages-1,history+1));
+            if(book.Journal.Count==0)TextAt("从摸摸头开始，记下第一件小事。",464,410,15,subtle);
+            using(var font=new Font("Microsoft YaHei UI",13,FontStyle.Regular,GraphicsUnit.Pixel))
+            using(var brush=new SolidBrush(ink))
+            using(var format=new StringFormat{LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap,Trimming=StringTrimming.EllipsisCharacter}){
+                for(int i=0;i<rows&&history*rows+i<book.Journal.Count;i++){
+                    Dot(467,386+i*34,4,mint);
+                    g.DrawString(book.Journal[history*rows+i],font,brush,new RectangleF(481,371+i*34,342,30),format);
+                }
             }
-            TextAt((history+1)+" / "+pages,635,550,12,subtle,false,true);
+            TextAt((history+1)+" / "+pages,642,552,12,subtle,false,true);
         }
         void Toggle(int x,int y,string name,bool value,string key){
             TextAt(name,x,y,15,ink,true);Box(x+293,y-12,46,24,12,value?ActionColor:subtle);
@@ -278,7 +334,7 @@ namespace Tuanli {
         }
         void Options(){
             TextAt("偏好设置",28,113,22,ink,true);
-            TextAt("团栗  2.0.0",730,113,14,subtle);
+            TextAt("团栗  5.0.0",730,113,14,subtle);
             Box(27,148,397,431,18,tile,rule);
             Box(442,148,398,431,18,tile,rule);
             Toggle(55,185,"深色模式",book.Dark,"dark");
@@ -295,18 +351,54 @@ namespace Tuanli {
             }
             TextAt("休息提醒",55,466,15,ink,true);
             Button(207,447,186,38,new[]{"关闭","每 30 分钟","每 45 分钟","每 60 分钟"}[book.Reminder],()=>send("remind",0));
-            TextAt("轮流提醒喝水、远眺和起身活动",55,515,14,subtle);
-            TextAt("隐藏桌宠时暂停计时",55,541,13,subtle);
-            TextAt("本地存档",470,186,17,ink,true);
-            TextAt("备份成长、装扮、伙伴图片与中心偏好",470,220,14,subtle);
-            Button(470,247,161,40,"立即备份",()=>send("backup",0),true);
-            Button(646,247,161,40,"恢复备份",()=>send("restore",0));
-            TextAt("自定义形象",470,326,17,ink,true);
-            TextAt("透明 PNG 效果更好，支持 PNG 和 JPG",470,355,14,subtle);
-            Button(470,378,161,38,book.Count>3?"替换伙伴一":"导入伙伴一",()=>send("import",3));
-            Button(646,378,161,38,book.Count>4?"替换伙伴二":"导入伙伴二",()=>send("import",4));
-            Toggle(470,463,"每天检查 GitHub 更新",book.Updates,"updates");
-            Button(470,500,337,43,"检查新版本",()=>send("check",1));
+            Toggle(55,520,"窗口攀爬与停靠",book.Ledges,"ledges");
+            TextAt(book.Roam?"漫游时可沿窗口边缘攀爬、停靠":"开启桌面漫游后生效",55,551,13,subtle);
+            Toggle(470,181,"鼠标互动、工作和节日彩蛋",book.Surprises,"surprises");
+            TextAt("生日祝福",470,222,15,ink,true);
+            Button(646,204,161,36,book.Birthday==0?"设置生日":(book.Birthday/100)+" 月 "+(book.Birthday%100)+" 日",OpenBirthday);
+            Box(470,255,337,1,1,rule);
+            TextAt("本机存档",470,281,16,ink,true);
+            TextAt("成长、装扮、形象与部分偏好",620,281,13,subtle);
+            Button(470,303,161,36,"立即备份",()=>send("backup",0),true);
+            Button(646,303,161,36,"恢复备份",()=>send("restore",0));
+            Button(470,355,187,32,"形象与动作   ·   PNG / ZIP",()=>send("poses",0),true);
+            if(cfg.HasBundledPets)Button(674,355,133,32,"恢复内置形象",()=>send("originals",0));
+            Button(470,396,161,36,book.Count>3?"替换"+book.Name(3):"导入伙伴一",()=>send("import",3));
+            Button(646,396,161,36,book.Count>4?"替换"+book.Name(4):"导入伙伴二",()=>send("import",4));
+            Box(470,451,337,1,1,rule);
+            Toggle(470,481,"每天检查 GitHub 更新",book.Updates,"updates");
+            Button(470,511,337,40,"检查新版本",()=>send("check",1));
+        }
+        void OpenBirthday(){
+            picking=true;focus=hover=-1;
+            month=book.Birthday==0?DateTime.Today.Month:book.Birthday/100;
+            day=book.Birthday==0?DateTime.Today.Day:book.Birthday%100;
+        }
+        void SaveBirthday(int value){
+            Page(3);
+            send("birthday",value);
+        }
+        void BirthdayPicker(){
+            hits.Clear();
+            Box(0,0,W,H,20,Color.FromArgb(132,17,24,30));
+            Box(212,43,444,522,20,tile,rule);
+            TextAt("生日祝福",239,79,21,ink,true);
+            TextAt(month+" 月 "+day+" 日",571,80,16,mint,true,true);
+            TextAt("只在本机保存月日。开启彩蛋后，生日当天有惊喜。",239,111,14,subtle);
+            for(int m=1;m<=12;m++){
+                int n=m;
+                Button(239+(m-1)%6*66,136+(m-1)/6*42,58,35,m+" 月",()=>{
+                    month=n;day=Math.Min(day,DateTime.DaysInMonth(2000,n));
+                },m==month);
+            }
+            Box(239,229,389,1,1,rule);
+            for(int d=1;d<=DateTime.DaysInMonth(2000,month);d++){
+                int n=d;
+                Button(239+(d-1)%7*56,246+(d-1)/7*46,51,39,d.ToString(),()=>day=n,d==day);
+            }
+            Button(239,499,94,40,"清除生日",()=>SaveBirthday(0));
+            Button(421,499,93,40,"取消",()=>Page(3));
+            Button(526,499,102,40,"保存",()=>SaveBirthday(month*100+day),true);
         }
     }
 }

@@ -40,13 +40,36 @@ namespace Tuanli
             }
         }
         public void Frame(Graphics canvas,int w,int h,Brain b,float cursorX,float cursorY) {
-            g=canvas;Prepare(g);theme=b.Theme;friend=b.Friend;
+            if(!b.FollowEyes){cursorX=0;cursorY=0;}
+            FaceInputs(b,cursorX,cursorY);
+            g=canvas;Prepare(g);theme=b.Theme;friend=b.Friend;square=b.Picture!=null&&object.Equals(b.Picture.Tag,"square");
+            bobPair=b.Picture==null?null:b.Picture.Tag as BobPair;
+            festival=b.Season;
+            cheering=bobPair!=null&&(b.State==Mood.Happy||b.HolidayJoy);
             var scene=At(0,0,0,w/(float)Width,h/(float)Height);
             float time=(float)b.Time,t=(float)b.Progress;
-            Climate(b,time);
+            if(b.Party)FestivalBack(b);else Climate(b,time);
+            var content=g.Save();
+            if(festiveHat){
+                float z=b.SceneScale;
+                g.TranslateTransform(215*(1-z),346*(1-z));g.ScaleTransform(z,z);
+            }
+            if(b.ImageBody){
+                PoseRenderer.Paint(g,b);
+                float pulse=b.Sleeping?1:Env(t);
+                if(b.Playing){SparkRing((float)b.ContactX,222,(float)b.Contact,40);Yarn(b);}
+                if(b.State==Mood.Five&&!b.Party)SparkRing(304,125,t*1.34f-.21f,42);
+                if(b.State==Mood.Feed&&pulse>0)Star(311,143,.95f*pulse,"FFE270");
+                if(b.SkinFrame=="tap")Star(360,241,.9f,"FFCB4D");
+                Floating(b.State,t,pulse,time);
+                End(content);
+                if(b.Party)FestiveFront(b);
+                else{if(b.ShowHat&&b.State!=Mood.Drag&&!b.Playing)DeskHoliday(b);DailyArt(b);Bubble(b);}
+                End(scene);return;
+            }
             if(b.Stride!=0&&b.State==Mood.Idle){
                 Travel(b,time,b.Stride,cursorY);
-                Bubble(b);End(scene);return;
+                End(content);Bubble(b);End(scene);return;
             }
             Mood m=b.State;
             float v=m==Mood.Drag||m==Mood.Sleep?1:Env(t);
@@ -79,21 +102,52 @@ namespace Tuanli
                 case Mood.Stretch:dy+=17*v;angle+=v*4*Sin(t*5);break;
                 case Mood.Lick:lick=v;angle-=v*10;dx-=v*8;dy+=v*(7+4*Sin(t*33));break;
             }
+            if(b.PersonalPose==6){gx=0;gy=.3f*v;dy+=v*(5-3*Sin(12*t));angle=v*2*Sin(t*6);}
+            if(b.PersonalPose==2){dy+=v*11;angle-=v*3;}
             float swing=(float)b.Swing,lift=(float)b.Lift;
             float hurry=(float)b.Hurry;
             dy+=hurry*(7+3*Sin(time*26));
             gy+=hurry*(.74f-gy);gx*=1-hurry;
             angle+=swing*.73f;dx+=swing*1.3f;
+            Temperament(b,ref dx,ref dy,ref angle,ref scale);
+            if(b.Party){
+                float beat=b.PartyAge*(b.Nature==Temper.Bee?8:b.Nature==Temper.Whale?4:6);
+                gx=b.HolidayJoy?0:-.47f;gy=b.HolidayJoy?-.5f:.38f;
+                angle+=6*Sin(beat);dx+=6*Sin(beat);
+                dy-=Math.Abs(Sin(beat))*(b.HolidayJoy?12:5);
+            }
             float stretch=m==Mood.Stretch?Env(t,.34f,.64f):0;
             float squash=Clamp(1-b.Landing/.32)*Sin(20*b.Landing)*.058f;
+            if(friend==Companion.Whale&&SeaArt.Ready){
+                if(b.Playing||m==Mood.Look){lookX=gx;lookY=gy;}
+                SeaFrame(b,time,t,v,gx,gy,dx,dy,angle,scale,squash);
+                End(content);
+                if(b.Party)FestiveFront(b);
+                else{if(b.ShowHat&&b.State!=Mood.Drag&&!b.Playing)DeskHoliday(b);DailyArt(b);Bubble(b);}
+                End(scene);return;
+            }
             float bx=211+dx+gx*7,by=157+dy+lift+4*gy+2*(left+right);
-            by=Math.Max(by,(b.Picture==null?126:156)*scale+Math.Abs(angle)*1.65f+3);
+            if(!square&&bobPair==null)by=Math.Max(by,(b.Picture==null?126:156)*scale+Math.Abs(angle)*1.65f+3);
             E(204,337,184,17,"22412827"); E(191,341,140,10,"22412827");
             float twitch=m==Mood.Tail?v*(16+19*Sin(t*28)):swing*.8f;
             if(friend==Companion.Cat)Tail(time,tired,twitch);
             else if(friend==Companion.Bee)Wings(time,tired,twitch,hurry,lift);
             else if(friend==Companion.Whale)Flukes(time,tired,twitch);
-            Body(breath,dy*.08f+lift*.45f,swing+3*Sin(time*2)+angle*.38f);
+            if(bobPair!=null){
+                BobDesk(b,bx,by,angle,scale,squash,gx,gy,tired,v);
+            }else if(square){
+                // Lean, bounce and settle around the waist, keeping all clothing on the same body.
+                float tilt=angle*.68f;
+                float sy=.96f*scale-.118f*tired-squash*.65f;
+                float sx=scale+squash*.65f;
+                float radians=(float)(tilt*Math.PI/180);
+                float baseY=244+(by-157-37*tired)*.58f+tired*12;
+                bx=211+(bx-211)*.56f+96*sy*Sin(radians);
+                by=baseY-96*sy*(float)Math.Cos(radians);
+                by=Math.Max(by,140*sy+105*sx*Math.Abs(Sin(radians))+4);
+                var pose=new Pose{X=bx,Y=by,Angle=tilt,Width=sx,Height=sy};
+                PortraitBody(b,pose,gx,gy,tired,v);
+            }else Body(breath,dy*.08f+lift*.45f,swing+3*Sin(time*2)+angle*.38f);
             float mx=366+gx*12,my=309+gy*10;
             MouseDevice(mx,my,press);
             Keyboard(b);
@@ -111,28 +165,36 @@ namespace Tuanli
             float aim=aiming?(float)b.AimX:(float)b.ContactX;
             int side=aiming?(aim<210?-1:1):b.PawSide;
             float liftL=side<0?five+bat:0,liftR=side>0?five+bat:0;
+            if(b.DoubleFive)liftL=liftR=five;
+            if(b.Party){
+                five=Env(b.OpenAge/2.3,.12f,.76f);
+                liftL=Math.Max(five,Env((b.PartyAge-.5)/2.3)*(.8f+.19f*Sin(10*b.PartyAge)));
+                liftR=five;
+            }
             float lTarget=five>0?87:aim,rTarget=five>0?333:aim;
             ax+=(lTarget-ax)*liftL;rx+=(rTarget-rx)*liftR;
             ay-=five>0?liftL*(86+4*Sin(t*22)):liftL*49;
             ry-=five>0?liftR*(86+4*Sin(t*22)):liftR*49;
-            E(ax,289+17*left+stretch*32,27-liftL*16,7,"35532B32");
-            E(rx,289+17*right+reach*27+stretch*32,27-liftR*16,7,"35532B32");
+            if(!cheering)E(ax,289+17*left+stretch*32,27-liftL*16,7,"35532B32");
+            if(!cheering)E(rx,289+17*right+reach*27+stretch*32,27-liftR*16,7,"35532B32");
             if(lick==0&&liftL==0)Paw(-1,ax,ay,0,1,-6+tired*5,false);
             if(swipe==0&&liftR==0)Paw(1,rx,ry,0,1,7+reach*10,false);
-            var head=At(bx,by,angle,scale+squash,scale-.09f*tired-squash);
-            if(b.Picture!=null)PictureHead(b.Picture,time);
-            else Face(m,gx,gy,(float)b.Blink,t,v,time,chew,tired);
-            if(hurry>.03f){
-                for(int i=-1;i<=1;i+=2){
-                    var brow=At(54*i,-12,0,i*hurry,hurry);
-                    Arc(Ink,4,-15,6,-9,5,4,0,12,-6);
-                    End(brow);
+            if(!square&&bobPair==null){
+                var head=At(bx,by,angle,scale+squash,scale-.09f*tired-squash);
+                if(b.Picture!=null)PictureHead(b.Picture,time);
+                else Face(m,gx,gy,(float)b.Blink,t,v,time,chew,tired);
+                if(hurry>.03f){
+                    for(int i=-1;i<=1;i+=2){
+                        var brow=At(54*i,-12,0,i*hurry,hurry);
+                        Arc(Ink,4,-15,6,-9,5,4,0,12,-6);
+                        End(brow);
+                    }
+                    var bead=At(-93,-24+8*Sin(time*7),-8,hurry,hurry);
+                    Shape("M 0 -15 C 3 -6 11 0 11 7 C 11 21 -11 21 -11 7 C -11 -1 -4 -7 0 -15 Z","95D7EF",Ink,3);
+                    E(-4,5,2,4,White);End(bead);
                 }
-                var bead=At(-93,-24+8*Sin(time*7),-8,hurry,hurry);
-                Shape("M 0 -15 C 3 -6 11 0 11 7 C 11 21 -11 21 -11 7 C -11 -1 -4 -7 0 -15 Z","95D7EF",Ink,3);
-                E(-4,5,2,4,White);End(bead);
+                End(head);
             }
-            End(head);
             if(hurry>.1f)for(int i=0;i<3;i++){
                 float shift=5*Sin(26*time+i*2);
                 Line(Ink,3*hurry,87-i*6,247+i*9+shift,71-i*6,232+i*9+shift);
@@ -142,7 +204,7 @@ namespace Tuanli
             if(swipe>0||liftR>0)Paw(1,rx,ry,swipe+liftR,1+swipe*.47f+.36f*liftR,-18*swipe+14*liftR,swipe+liftR>.42f);
             if(left>.3f)Star(ax-32,ay-18,.72f*left,"FFCF55");
             if(right>.3f)Star(rx+32,ry-18,.72f*right,"FFCF55");
-            if(five>0)SparkRing(b.PawSide<0?87:333,186,t*1.34f-.21f,59);
+            if(five>0&&!b.Party)SparkRing(b.PawSide<0?87:333,186,t*1.34f-.21f,59);
             if(b.Playing){SparkRing((float)b.ContactX,222,(float)b.Contact,40);Yarn(b);}
             if(m==Mood.Tail&&v>.03f){
                 var a=At(37,114+9*Sin(t*9),-15,v,v);
@@ -154,7 +216,10 @@ namespace Tuanli
             if(m==Mood.Feed){
                 float jump=Curve(t/.35);
                 float sz=Curve(t/.12)*(1-.29f*Curve((t-.36)/.06)-.31f*Curve((t-.54)/.06)-.4f*Curve((t-.71)/.08));
-                Fish(374-(374-bx-15)*jump,257+(by+46-257)*jump-14*Sin(3.14159*jump),24-28*jump,sz);
+                PointF mouth=bobPair!=null?torso.AtPoint(26,58):square?torso.AtPoint(10,13):new PointF(bx+15,by+46);
+                float foodX=374+(mouth.X-374)*jump,foodY=257+(mouth.Y-257)*jump-14*Sin(3.14159*jump);
+                if(bobPair!=null)Banana(foodX,foodY,sz);
+                else Fish(foodX,foodY,24-28*jump,sz);
                 for(int j=0;j<3;j++){
                     float q=(t-.38f-.18f*j)*6;
                     if(q>0&&q<1){
@@ -163,7 +228,10 @@ namespace Tuanli
                     }
                 }
             }
-            Floating(m,t,v,time);Bubble(b);End(scene);
+            Floating(m,t,v,time);Flair(b);End(content);
+            if(b.Party)FestiveFront(b);
+            else{if(b.ShowHat&&b.State!=Mood.Drag&&!b.Playing)DeskHoliday(b);DailyArt(b);Bubble(b);}
+            End(scene);
         }
     }
 }

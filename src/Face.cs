@@ -22,7 +22,7 @@ namespace Tuanli
             var o=At(side*50,14);
             bool glad=mood==Mood.Pet||mood==Mood.Happy||mood==Mood.Lick||mood==Mood.Feed||mood==Mood.Five;
             if(shut>.9f) {
-                float y=glad?-12:10;
+                float y=glad||fx.Smile>.5f?-12:10;
                 Arc(Ink,5,-15,2,-7,y,7,y,15,2);
             } else {
                 var s=At(0,0,0,1,(1-shut)*open);
@@ -38,9 +38,12 @@ namespace Tuanli
                 Arc("78FFF7CA",1.5f,8,-13,11,-11,13,-7,13,-3);
                 E(4,-12,1.8f,1.7f,"FFFADC");
                 E(6,4,2.5f,2.6f,"FFEACC");
-                End(eye);End(s);
+                Glints(0,0,.72f);End(eye);End(s);
             }
-            if(mood==Mood.Sad || mood==Mood.Drag){
+            if(expressive){
+                if(Math.Abs(fx.Slant)>.06f)Line(Ink,4.4f,-side*13,-27+fx.Slant*7,side*11,-27-fx.Slant*7);
+                Droplet(side*9,22+beat,fx.Tear*.64f);
+            }else if(mood==Mood.Sad || mood==Mood.Drag){
                 E(side*8,14,7*v,4*v,"A4E0E7",Ink,1.6f);E(side*6,13,2*v,1.3f*v,"FFFFFF");
                 Arc(Ink,4,-side*14,-33,-side*9,-26,side*1,-25,side*8,-26);
             } else if(mood==Mood.Angry) {
@@ -55,7 +58,8 @@ namespace Tuanli
             if(friend==Companion.Cat){CatHead(time,fold,tired);Fur(time);}
             else if(friend==Companion.Bee)BeeHead(time,fold,tired);
             else WhaleHead(time,fold,tired);
-            if(theme!=0){
+            if(festiveHat)HatAt(friend==Companion.Bee?4:22,friend==Companion.Whale?-63:-70,7,.91f,time);
+            else if(theme!=0){
                 var pin=At(83,-51,16,1.05f,1.05f);
                 E(1,5,22,21,"36A84B24");
                 Accessory(theme,3*Sin(time*3)+fold*.45f);
@@ -100,9 +104,12 @@ namespace Tuanli
                 shut=Math.Max(shut,v);
             if(mood==Mood.Feed)shut=Math.Max(shut,Clamp(chew*1.8));
             if(mood==Mood.Wake||mood==Mood.Drag||mood==Mood.Poke)open+=v*.18f;
+            if(expressive&&mood!=Mood.Sleep&&mood!=Mood.Feed){
+                shut=Math.Max(blink,fx.Lid);gx+=fx.Side*.65f;open+=fx.Wide*.15f;
+            }
             for(int i=-1;i<=1;i+=2) {
                 var a=At(i*74,32,-i*6);
-                E(0,1,20,11,"32FF8666");
+                E(0,1,20+fx.Blush*7,11+fx.Blush*5,"32FF8666");
                 E(0,0,15+v*2,7.7f,(mood==Mood.Pet||mood==Mood.Happy)?"FF9987":"FFBAA0");
                 for(int j=-1;j<2;j++)Line("EB7B6D",1.8f,j*6-1,2,j*6+1,-2);
                 End(a);
@@ -111,7 +118,11 @@ namespace Tuanli
             }
             float gape=mood==Mood.Yawn?16*v:mood==Mood.Happy||mood==Mood.Five?7*v:mood==Mood.Feed?10*(1-chew)*v:mood==Mood.Angry?8*v:0;
             var mouth=At(0,29-chew*2);
-            if(mood==Mood.Wake||mood==Mood.Poke||mood==Mood.Drag) E(0,11,5.5f,7,"AF5353",Ink,3.5f);
+            if((expressive||speaking)&&mood!=Mood.Sleep&&mood!=Mood.Feed&&mood!=Mood.Lick){
+                var lip=At(0,14,0,.53f,.5f);
+                SmallMouth(fx.Width,speaking?lips*25:fx.Gap,fx.Curl,fx.Round);
+                Droplet(25,20+beat*4,fx.Drool);End(lip);
+            }else if(mood==Mood.Wake||mood==Mood.Poke||mood==Mood.Drag) E(0,11,5.5f,7,"AF5353",Ink,3.5f);
             else if(mood==Mood.Sad) Arc(Ink,3.9f,-9,12,-3,4,4,4,9,12);
             else {
                 if(gape>1) {
@@ -139,7 +150,7 @@ namespace Tuanli
             if(mood==Mood.Sleep)SleepingBubble(1,25,time);
         }
         public void Portrait(Graphics canvas,int size) {
-            g=canvas;Prepare(g);
+            FaceInputs(null,0,0);g=canvas;Prepare(g);
             var state=At(size*.5f,size*.55f,0,size/284f,size/284f);
             Face(Mood.Idle,0,0,0,0,0,0,0,0);
             End(state);

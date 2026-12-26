@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Collections.Generic;
@@ -17,6 +17,9 @@ namespace Tuanli
         public void Dispose(){
             foreach(var v in paths.Values) v.Dispose();
             foreach(var v in colors.Values) v.Dispose();
+            foreach(var piece in seaParts.Values)piece.Dispose();
+            seaParts.Clear();
+            if(deskRig!=null){deskRig.Dispose();deskRig=null;}
             paths.Clear(); colors.Clear();
         }
         static Color ColorOf(string hex){

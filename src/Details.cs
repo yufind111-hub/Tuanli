@@ -7,9 +7,9 @@ namespace Tuanli
     internal partial class CatArt
     {
         int theme;
-        static readonly string[] Palette={"69CBAE","69CBAE","EF8998","8886CC","E75A76","AD78CE","FFB14D","5DAFD4"};
-        static readonly string[] Shadow={"408E82","408E82","BB5E74","525896","A74361","775193","C7803E","327AA9"};
-        static readonly string[] Tint={"C2EED8","C2EED8","FFCFD0","CBD6FF","FFD5E2","F5D6FF","FFE7A6","BCEFFF"};
+        static readonly string[] Palette={"69CBAE","69CBAE","EF8998","8886CC","E75A76","AD78CE","FFB14D","5DAFD4","8F80D9","F48599"};
+        static readonly string[] Shadow={"408E82","408E82","BB5E74","525896","A74361","775193","C7803E","327AA9","524B9A","C35775"};
+        static readonly string[] Tint={"C2EED8","C2EED8","FFCFD0","CBD6FF","FFD5E2","F5D6FF","FFE7A6","BCEFFF","E0DCFF","FFDAC8"};
         string Accent {get{return Palette[theme];}}
         string DarkAccent {get{return Shadow[theme];}}
         string LightAccent {get{return Tint[theme];}}
@@ -66,6 +66,24 @@ namespace Tuanli
             }else if(style==7){
                 Shape("M -4 -19 C 0 -30 4 -24 9 -9 L 22 -7 C 31 -5 18 5 13 9 C 18 27 11 24 0 16 C -13 25 -20 24 -14 8 C -31 -5 -24 -8 -9 -9 Z","FF9367",Ink,3);
                 Star(0,0,.75f,"FFE581");E(-13,-4,2,2,White);E(1,-15,2,2,White);
+            }else if(style==8){
+                Arc(Ink,5,-19,18,-7,3,6,-6,20,-18);
+                Arc("FBD981",2.3f,-19,18,-7,3,6,-6,20,-18);
+                Shape("M -5 -23 C -31 -18 -28 18 -4 18 C 8 19 16 13 18 3 C 0 14 -14 -2 -5 -23 Z","B5A6FA",Ink,3);
+                Arc("FFF7CA",3,-14,-12,-21,0,-10,12,-4,11);
+                Star(10,-10,1.1f,"FFD85A");Star(22,-21,.46f,"FFED99");
+                Line(Ink,2,8,15,8,23);E(8,24,4,5,"81E4E3",Ink,2);
+            }else if(style==9){
+                for(int i=-1;i<=1;i+=2){
+                    var wing=At(0,0,0,i,1);
+                    Shape("M 3 3 L 20 22 L 11 21 L 7 26 L 0 7 Z","FF94A3",Ink,2.5f);
+                    Shape("M 1 -5 C 25 -27 28 -14 24 11 C 22 21 10 13 0 6 Z","FD8496",Ink,3);
+                    Arc("FFD36F",5,4,-2,14,-5,19,-10,22,-7);
+                    Arc("85E7CE",5,4,1,11,1,21,-4,22,0);
+                    Arc("B3A7FF",5,4,4,10,4,17,9,21,7);
+                    End(wing);
+                }
+                E(0,0,8,9,"FFE7A1",Ink,3);Star(-1,-1,.5f,White);
             }else{
                 Shape("M -6 -23 C -35 -10 -17 31 10 19 C 17 16 20 12 21 5 C 2 15 -12 -6 -6 -23 Z","FFCF5F",Ink,3.3f);
                 Arc("FFF5B2",3,-15,-10,-23,8,-7,16,2,15);
