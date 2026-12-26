@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 namespace Tuanli {
@@ -121,14 +121,15 @@ namespace Tuanli {
                 Ingot(376,311,.96f*enter,t);
                 Envelope(61,348,enter,t,age);
             }else{
-                PineTree(377,344,.94f*enter,t);
-                Parcel(63,347,enter,t,age);
+                PineTree(63,344,.94f*enter,t);
+                Parcel(b.ChristmasBoxX,347,enter,t,age);
             }
             if(age>0&&age<2.6){
                 for(int i=0;i<25;i++){
                     float p=Clamp((age-.025*(i%7))/2.25);
                     if(p==0||p>=1)continue;
                     float x=55+(45+i*53%334)*p;
+                    if(b.ChristmasGift)x=b.ChristmasBoxX-(x-55);
                     float y=282-(310+19*(i%9))*p+466*p*p;
                     if(y>354||x>423||x>132&&x<309&&y>98&&y<226)continue;
                     float z=Env(p,.08f,.75f);

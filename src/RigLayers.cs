@@ -17,7 +17,7 @@ namespace Tuanli {
         internal static readonly string[] Bones={"body","head","leftUpperArm","leftForearm","rightUpperArm","rightForearm",
             "leftThigh","leftShin","rightThigh","rightShin","leftHand","rightHand","leftFoot","rightFoot","keyboard","mouse"};
         internal sealed class Piece {
-            internal int bone;
+            internal int bone,view;
             internal bool hideAtDesk;
             internal Rectangle dest;
             internal Bitmap texture;
@@ -25,24 +25,53 @@ namespace Tuanli {
         internal readonly Size Canvas;
         internal readonly List<Piece> Parts=new List<Piece>();
         internal Rectangle Board,Mouse;
+        internal int GroundY;
+        internal int DeskForeshortening;
+        internal bool DeskHandBacks;
+        Bitmap hands;
+        internal static readonly string[] Views={"front","mid","side","midRight","sideRight"};
+        internal readonly int[] Masks=new int[5];
+        internal bool Directional {get{return Masks[4]!=0;}}
+        internal bool Turnable {get{return Masks[2]!=0;}}
+        internal int SelectView(int bone,int target){
+            return (Masks[target]&(1<<bone))!=0?target:0;
+        }
         internal bool Seated;
-        internal RigLayers(int w,int h){Canvas=new Size(w,h);}
+        internal RigLayers(int w,int h){Canvas=new Size(w,h);GroundY=h;}
         public void Dispose(){
             foreach(var part in Parts)if(part.texture!=null)part.texture.Dispose();
             Parts.Clear();
+            if(hands!=null){hands.Dispose();hands=null;}
         }
-        internal void Paint(Graphics g,RectangleF area,RigMotion pose){
+        internal void Paint(Graphics g,RectangleF area,RigMotion pose,int hiddenBones=0){
             var root=g.Save();
             try{
                 g.TranslateTransform(area.Left,area.Top);
                 g.ScaleTransform(area.Width/Canvas.Width,area.Height/Canvas.Height);
                 g.InterpolationMode=InterpolationMode.HighQualityBicubic;
                 g.PixelOffsetMode=PixelOffsetMode.Half;
+                var walk=pose==null?null:pose.Turn;
+                if(walk!=null&&walk.Mirror){g.TranslateTransform(Canvas.Width,0);g.ScaleTransform(-1,1);}
+                bool dorsal=pose!=null&&pose.UseHandBacks;
+                if(dorsal&&hands==null)hands=DeskHandArt.Sheet();
                 foreach(var p in Parts){
+                    if((hiddenBones&(1<<p.bone))!=0)continue;
+                    if(p.view!=(walk==null?0:walk.Layer(this,p.bone)))continue;
                     if(p.hideAtDesk&&pose!=null&&pose.Desk)continue;
                     if(p.bone>=14&&(pose==null||!pose.Desk))continue;
+                    if(dorsal){
+                        if(p.bone==10||p.bone==11)continue;
+                        // Tuck each wrist under its own cuff, even during the mouse reach.
+                        if(p.bone==3||p.bone==5){
+                            var handState=g.Save();
+                            DeskHandArt.Draw(g,hands,pose.HandBacks[(p.bone-3)/2]);
+                            g.Restore(handState);
+                        }
+                    }
                     var saved=g.Save();
-                    if(pose!=null){
+                    if(walk!=null)walk.Bones[p.bone].ApplyTo(g);
+                    else if(pose!=null&&pose.DeskBones!=null)pose.DeskTexture(p.bone).ApplyTo(g);
+                    else if(pose!=null){
                         var transform=pose.Bone[p.bone];
                         g.TranslateTransform(transform.X,transform.Y);
                         if(transform.Angle!=0)g.RotateTransform(transform.Angle*57.29578f);
@@ -78,9 +107,9 @@ namespace Tuanli {
                     using(var entry=zip.CreateEntry(file,CompressionLevel.NoCompression).Open())png.WriteTo(entry);
                 }
                 var d=p.dest;
-                layers.Add(new{bone=Bones[p.bone],file=file,hideAtDesk=p.hideAtDesk,left=d.Left,top=d.Top,width=d.Width,height=d.Height});
+                layers.Add(new{bone=Bones[p.bone],view=Views[p.view],file=file,hideAtDesk=p.hideAtDesk,left=d.Left,top=d.Top,width=d.Width,height=d.Height});
             }
-            return new JavaScriptSerializer().Serialize(new{name=name,body="full",canvas=new[]{Canvas.Width,Canvas.Height},layers=layers});
+            return new JavaScriptSerializer().Serialize(new{name=name,body="full",deskForeshortening=DeskForeshortening,deskHandBacks=DeskHandBacks,groundY=GroundY,canvas=new[]{Canvas.Width,Canvas.Height},layers=layers});
         }
     }
 
@@ -94,9 +123,22 @@ namespace Tuanli {
             if(Half||canvas==null||canvas.Count!=2||!(canvas[0] is int)||!(canvas[1] is int))
                 throw Error("分层角色需要全身画布，请在 canvas 中填写宽和高。");
             int w=(int)canvas[0],h=(int)canvas[1];
-            if(w<64||h<64||w>2048||h>2048||rows==null||rows.Count<1||rows.Count>32)
-                throw Error("画布边长为 64–2048 像素，图层数量为 1–32。");
+            if(w<64||h<64||w>2048||h>2048||rows==null||rows.Count<1||rows.Count>48)
+                throw Error("画布边长为 64–2048 像素，图层数量为 1–48。");
             Layers=new RigLayers(w,h);
+            if(info.TryGetValue("deskForeshortening",out value)){
+                if(!(value is int)||(int)value<0||(int)value>40)throw Error("键鼠透视缩短比例应是 0–40 之间的整数。");
+                Layers.DeskForeshortening=(int)value;
+            }
+            if(info.TryGetValue("deskHandBacks",out value)){
+                if(!(value is bool))throw Error("deskHandBacks 应填写 true 或 false。");
+                Layers.DeskHandBacks=(bool)value;
+            }
+            if(info.ContainsKey("groundY")){
+                int y=Number(info,"groundY");
+                if(y<h*.75||y>h)throw Error("脚底基线 groundY 应在画布底部四分之一内。");
+                Layers.GroundY=y;
+            }
             layerRows=rows;
         }
         IList layerRows;
@@ -108,7 +150,10 @@ namespace Tuanli {
                 if(item==null||!item.TryGetValue("bone",out data)||!(data is string))throw Error("分件缺少骨骼名。");
                 int index=Array.IndexOf(RigLayers.Bones,(string)data);
                 if(index<0)throw Error("不支持的骨骼名「"+Title((string)data)+"」。");
-                if(index==0)torso=true;
+                int view=item.TryGetValue("view",out data)?Array.IndexOf(RigLayers.Views,data as string):0;
+                if(view<0||view>0&&(index>=14||(view==1||view==3)&&index>1))throw Error("无效的视角。mid 仅适用于头身，键鼠仅可用 front。");
+                Layers.Masks[view]|=1<<index;
+                if(index==0&&view==0)torso=true;
                 string file=item.TryGetValue("file",out data)?data as string:null;
                 if(!SimpleName(file)||!file.EndsWith(".png",StringComparison.OrdinalIgnoreCase)||!files.Items.ContainsKey(file))
                     throw Error("图层需要同目录下的 PNG 文件。");
@@ -117,7 +162,7 @@ namespace Tuanli {
                     dest=new Rectangle(Number(item,"left"),Number(item,"top"),Number(item,"width"),Number(item,"height"));
                 if(dest.X<0||dest.Y<0||dest.Width<=0||dest.Height<=0||dest.Width>Layers.Canvas.Width-dest.X||dest.Height>Layers.Canvas.Height-dest.Y)
                     throw Error("分件超出角色画布，请检查 left、top、width、height。");
-                var part=new RigLayers.Piece{bone=index,dest=dest};
+                var part=new RigLayers.Piece{bone=index,view=view,dest=dest};
                 if(item.TryGetValue("hideAtDesk",out data)){
                     if(!(data is bool)||index>=14&&(bool)data)throw Error("hideAtDesk 用于角色分件，请填写 true 或 false。");
                     part.hideAtDesk=(bool)data;
@@ -134,6 +179,16 @@ namespace Tuanli {
                 batch.Add(piece);
             }
             if(!torso)throw Error("至少需要一个 body 躯干图层。");
+            if((Layers.Masks[1]|Layers.Masks[2])!=0){
+                if((Layers.Masks[2]&1)==0||(Layers.Masks[0]&16383)!=((Layers.Masks[0]|Layers.Masks[1]|Layers.Masks[2])&16383))
+                    throw Error("侧身行走需要 side 躯干，并为侧身分件提供对应的正面图层。");
+                if((Layers.Masks[0]&2)!=0&&(Layers.Masks[2]&2)==0)
+                    throw Error("独立头部需要提供 side 视角的头部。");
+            }
+            if((Layers.Masks[3]|Layers.Masks[4])!=0){
+                if(Layers.Masks[3]!=3||Layers.Masks[4]!=16383||Layers.Masks[1]!=3||Layers.Masks[2]!=16383)
+                    throw Error("双向角色需包含左右两套完整侧身与转身头身图层。");
+            }else if(layerRows.Count>32)throw Error("单向角色最多 32 个图层。");
             layerRows=null;
         }
         void FinishRig(Sources files){

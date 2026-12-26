@@ -47,7 +47,7 @@ namespace Tuanli{
                             for(int x=0;x<220;x++)
                                 if(tile.GetPixel(x,0).A!=0||tile.GetPixel(x,186).A!=0||
                                     x<187&&(tile.GetPixel(0,x).A!=0||tile.GetPixel(219,x).A!=0))
-                                    throw new Exception("walk cropped "+b.Friend+" "+k);
+                                    {tile.Save("build/cropped.png");throw new Exception("walk cropped "+b.Friend+" "+k);}
                         }
                     }
                 }
@@ -78,7 +78,7 @@ namespace Tuanli{
                         for(int n=0;n<w;n++){
                             if(tile.GetPixel(n,0).A>0||tile.GetPixel(n,h-1).A>0||
                                (n<h&&(tile.GetPixel(0,n).A>0||tile.GetPixel(w-1,n).A>0)))
-                                throw new Exception("Clipped "+b.Friend+" outfit "+j+" frame "+k);
+                                {tile.Save("build/edge.png");throw new Exception("Clipped "+b.Friend+" outfit "+j+" frame "+k+" pixel "+n);}
                         }
                     }
                 }

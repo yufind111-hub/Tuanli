@@ -62,15 +62,16 @@ namespace Tuanli {
             float climbing=Math.Abs(b.Climb);
             var steps=b.Steps;
             float step=steps.Twist;
+            if(b.DoubaoDesk)peak*=.54f;
             float bob=steps.Elevation(peak);
             if(climbing>0){
                 step=Sin(time*11)*(1-rest)*(1-.67f*air);
-                bob=(friend==Companion.Cat?Math.Abs(step)*9:friend==Companion.Bee||friend==Companion.Whale?6+6*Sin(time*4):Math.Abs(step)*4)*(1-rest);
+                bob=(friend==Companion.Cat?Math.Abs(step)*9:friend==Companion.Whale?6+6*Sin(time*4):Math.Abs(step)*4)*(1-rest);
             }
             // The whale already stands in its idle pose. Keep the same heel
             // line through entry and release instead of lifting the entire pet.
             float floor=b.Perched?346:friend==Companion.Whale&&SeaArt.Ready?344:344+17*b.WalkFade;
-            if(climbing==0&&air<.95f)E(215,floor,(97+land*21-bob)*(1-air),8*(1-air),"33502D2B");
+            if(climbing==0&&air<.95f)E(215,floor,((friend==Companion.Cat&&b.Picture==null?147:97)+land*21-bob)*(1-air),8*(1-air),"33502D2B");
             if(air>.22f&&flip==0){
                 for(int i=-1;i<=1;i+=2){
                     float top=82+Sin(time*20+2*i)*17,x=215+145*i;
@@ -99,6 +100,22 @@ namespace Tuanli {
         void WalkPose(Brain b,float time,float gx,float gy,float step,float bob,WalkCycle steps){
             float lean=b.Climb*9+step*2.2f-b.Rest*gx*3;
             if(friend==Companion.Whale&&SeaArt.Ready){SeaWalk(b,time,lean,b.Climb==0?bob:0);return;}
+            if((friend==Companion.Bee&&b.Picture==null)||(b.Climb==0&&b.Roll==0&&b.Airborne==0&&(square||bobPair!=null))){
+                WalkUpright(b,time,bob,steps);return;
+            }
+            if(friend==Companion.Cat&&b.Picture==null){
+                if(b.Climb==0)CatStride(b,time,gy,bob,steps);
+                else{
+                    // Rotate gravity into the wall plane. The same diagonal
+                    // contacts now push against the wall, not the desktop.
+                    var wall=At(215+77*b.Climb,179,0,b.Climb<0?-1:1,1);
+                    g.RotateTransform(-90);g.ScaleTransform(.79f,.92f);g.TranslateTransform(-215,-222);
+                    var climbCycle=new WalkCycle(time/.68,1,76,1);
+                    CatStride(b,time,-.5f,climbCycle.Bob*7,climbCycle);
+                    End(wall);
+                }
+                return;
+            }
             if(b.Rest>0)gx*=1-b.Rest*.8f;
             if(b.Climb!=0)gy=-.85f;
             float offset=bobPair!=null?10:square?0:-6;
@@ -116,9 +133,8 @@ namespace Tuanli {
                 if(friend==Companion.Cat)Tail(time,0,step*7);else Flukes(time,0,step*9);
                 End(tail);End(back);
             }
-            if(friend==Companion.Bee){var wings=At(-210,-235);Wings(time,0,step*9,.7f,0);End(wings);}
-            bool bee=friend==Companion.Bee,sea=friend==Companion.Whale;
-            string color=bee?Gold:sea?Sea:Orange;
+            bool sea=friend==Companion.Whale;
+            string color=sea?Sea:Orange;
             E(0,16,76-5*depth,69,color,Ink,5);E(turn*15,36,48-5*depth,42,sea?Foam:White);
             for(int side=-1;side<=1;side+=2){
                 var limb=steps.Side(side);
@@ -133,9 +149,8 @@ namespace Tuanli {
                     Arc(color,29,side*31,64,side*35,65,x,65,x,y);
                     E(side*31,57,18,13,color);
                     var boot=At(x,y,ground?limb.Pitch-lean:foot*14);
-                    E(0,0,26,18,bee?Cocoa:White,Ink,4.5f);
-                    if(!bee)for(int k=-1;k<=1;k+=2)Arc(Ink,2.6f,k*8,16,k*8,13,k*7,10,k*7,9);
-                    else Arc("B77845",3,-14,-6,-9,-11,2,-12,5,-11);
+                    E(0,0,26,18,White,Ink,4.5f);
+                    for(int k=-1;k<=1;k+=2)Arc(Ink,2.6f,k*8,16,k*8,13,k*7,10,k*7,9);
                     End(boot);
                 }
                 bool grasp=b.Climb==side;
@@ -148,7 +163,7 @@ namespace Tuanli {
                     Line(Ink,31,side*49,23,reach,tip);Line(color,23,side*49,23,reach,tip);
                 }
                 var hand=At(reach,tip,grasp?side*26:-side*22+(ground?-limb.Wrist*20:foot*28));
-                E(0,0,21,ground?28:32,bee?Cocoa:sea?Sea:White,Ink,4.7f);
+                E(0,0,21,ground?28:32,sea?Sea:White,Ink,4.7f);
                 if(sea)Arc("99E3FF",4,-12,-10,-11,-22,-3,-25,2,-23);
                 End(hand);
             }

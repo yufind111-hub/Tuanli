@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -13,9 +13,9 @@ namespace Tuanli
         private readonly CancellationTokenSource lifetime = new CancellationTokenSource();
         private readonly object sync = new object();
         private volatile bool disposed;
-        private const string Worker = "TuanliVoice.exe";
+        private const string Worker = "TuanliVoice650.exe";
         private static readonly string[] RequiredFiles = {
-            Worker, "sherpa-onnx.dll", "sherpa-onnx-c-api.dll", "onnxruntime.dll",
+            "sherpa-onnx.dll", "sherpa-onnx-c-api.dll", "onnxruntime.dll",
             "model.onnx", "lexicon.txt", "tokens.txt", "phone.fst", "date.fst", "number.fst"
         };
 
@@ -35,7 +35,11 @@ namespace Tuanli
             }
         }
 
-        public async Task<byte[]> SynthesizeAsync(string text, CancellationToken token)
+        public Task<byte[]> SynthesizeAsync(string text,CancellationToken token){
+            return SynthesizeAsync(text,token,LocalTone.DefaultFor("bob"));
+        }
+
+        internal async Task<byte[]> SynthesizeAsync(string text,CancellationToken token,LocalTone tone)
         {
             token.ThrowIfCancellationRequested();
             if (String.IsNullOrWhiteSpace(text) || text.Length > 512 || text.IndexOf('\0') >= 0)
@@ -50,8 +54,9 @@ namespace Tuanli
 
             using (linked)
             {
+                tone.Check();
                 linked.CancelAfter(TimeSpan.FromSeconds(45));
-                return await Task.Run(() => Synthesize(text, linked.Token), linked.Token).ConfigureAwait(false);
+                return await Task.Run(() => Synthesize(text, linked.Token,tone.Id,tone.Speed,tone.Pitch,tone.Muffle), linked.Token).ConfigureAwait(false);
             }
         }
 
@@ -62,11 +67,33 @@ namespace Tuanli
             catch (System.ComponentModel.Win32Exception) { }
         }
 
-        private byte[] Synthesize(string text, CancellationToken token)
+        private static readonly object workerLock=new object();
+        private string PrepareWorker(){
+            string path=Path.Combine(directory,Worker);
+            lock(workerLock){
+                using(var source=typeof(BobVoice).Assembly.GetManifestResourceStream(Worker))
+                using(var buffer=new MemoryStream()){
+                    source.CopyTo(buffer);
+                    byte[] data=buffer.ToArray();
+                    if(File.Exists(path)&&new FileInfo(path).Length==data.Length&&
+                        System.Linq.Enumerable.SequenceEqual(File.ReadAllBytes(path),data))return path;
+                    string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+                    try{
+                        File.WriteAllBytes(temp,data);
+                        if(File.Exists(path))File.Replace(temp,path,null);
+                        else File.Move(temp,path);
+                    }finally{if(File.Exists(temp))File.Delete(temp);}
+                }
+            }
+            return path;
+        }
+        private byte[] Synthesize(string text, CancellationToken token,int speaker,int speed,float pitch,int muffle)
         {
             token.ThrowIfCancellationRequested();
             if (!Available) throw new InvalidOperationException("本地中文语音包未就绪。");
-            var info = new ProcessStartInfo(Path.Combine(directory, Worker))
+            int pitchMilli = (int)Math.Round(pitch * 1000f);
+            var info = new ProcessStartInfo(PrepareWorker(),
+                speaker+" "+speed+" "+pitchMilli.ToString(System.Globalization.CultureInfo.InvariantCulture)+" "+muffle)
             {
                 WorkingDirectory = directory,
                 CreateNoWindow = true,

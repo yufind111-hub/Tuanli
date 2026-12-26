@@ -33,6 +33,8 @@ namespace Tuanli {
         void ChooseCharacter(){
             CancelWriting();diaryCheck=0;
             role=Character.Active(config.AiFolder,Book,brain.Skin);
+            LoadWalkMovie();
+            LoadActions();
             role.Data.Live=Book.Current;
             if(role.Data.Concern>0&&(DateTime.Today-new DateTime(role.Data.ConcernAt).Date).Days>1)role.ClearCare();
             role.Data.OwnBond=role.Id.StartsWith("pose-")||role.Id.StartsWith("image-");

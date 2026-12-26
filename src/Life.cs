@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -29,8 +29,8 @@ namespace Tuanli
     }
 
     public sealed partial class Life : IDisposable {
-        internal static readonly string[] Names={"团栗","蜜糖蜂","海盐鲸","伙伴一","伙伴二"};
-        internal static readonly string[] Traits={"黏人的打字员","爱跳舞的采蜜员","悠闲的潜水家","自定义伙伴","自定义伙伴"};
+        internal static readonly string[] Names={"团栗","豆包","大肥鱼","伙伴一","伙伴二"};
+        internal static readonly string[] Traits={"黏人的打字员","暖心的早餐搭子","悠闲的潜水家","自定义伙伴","自定义伙伴"};
         internal static readonly string[] Styles={"原味","小雏菊","草莓糖","月光蓝","樱桃结","小王冠","向日葵","海星糖","星月簪","彩虹结"};
         internal static readonly int[] Prices={0,0,0,0,25,55,40,70,0,0};
         internal static readonly string[] Awards={"初次见面","美食鉴赏家","接球高手","亲密无间","收藏达人","七日相伴","一周之约","默契四重奏"};

@@ -1,4 +1,10 @@
+# Build output is generated, but the release media that the test suite
+# imports is part of the project and stays versioned.
 /build/
-/dist/
+/dist/*
+!/dist/团栗挥手.gif
+!/dist/团栗挥手.webm
+!/dist/豆包击掌.gif
+!/dist/豆包击掌.webm
 *.user
 *.suo

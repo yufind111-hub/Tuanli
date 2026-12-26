@@ -11,7 +11,7 @@ namespace Tuanli {
                     dx-=17*toward;dy+=9*strength;angle-=5*toward;
                 }else{
                     dx+=18*toward;angle+=6*toward;
-                    dy-=(b.Nature==Temper.Bee?9+6*Sin(7*time):5)*strength;
+                    dy-=(b.Nature==Temper.Bee?4+2*Sin(4*time):5)*strength;
                     scale+=.016f*strength;
                 }
             }
@@ -26,7 +26,7 @@ namespace Tuanli {
             float t=(float)b.EventProgress,beat=Env(t);
             switch(b.Event){
                 case Surprise.Signature:
-                    float frequency=b.Nature==Temper.Bee?22:b.Nature==Temper.Whale?6:13;
+                    float frequency=b.Nature==Temper.Bee?10:b.Nature==Temper.Whale?6:13;
                     dx+=beat*Sin(t*frequency)*10;angle+=beat*Sin(t*frequency)*7;
                     dy-=beat*Math.Abs(Sin(t*frequency))*9;
                     break;

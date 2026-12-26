@@ -144,6 +144,11 @@ class SpeechTests {
         Console.WriteLine("Speech OK options, encrypted reload and export isolation");
     }
     [STAThread] static int Main(string[] args){
+        // Pin the festival clock for the whole run. On 12/24, 12/25, 1/1 and the
+        // lunar new year the pet plays a party animation and deliberately shows no
+        // chat bubble, so a suite must not depend on the day it happens to run.
+        Func<DateTime> clock=FestivalDates.Clock;
+        FestivalDates.Clock=()=>new DateTime(2026,6,15,10,0,0);
         try{
             Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
@@ -151,5 +156,6 @@ class SpeechTests {
             if(args.Length==0){Editor();Live();}
             return 0;
         }catch(Exception e){Console.WriteLine(e);return 1;}
+        finally{FestivalDates.Clock=clock;}
     }
 }

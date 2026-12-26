@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -57,6 +57,7 @@ class FestivalTests {
                     b.Celebrate();
                     for(int j=0;j<132;j++){
                         b.Tick(.1);g.Clear(Color.Transparent);art.Frame(g,264,224,b,0,0);
+                        if(j==30&&(!b.GiftHit(row>=2?377:62,325)||b.GiftHit(row>=2?62:377,325)))throw new Exception("Party gift side");
                         if(j==15)page.DrawImageUnscaled(tile,i*264,row*224);
                         for(int k=0;k<264;k++){
                             if(tile.GetPixel(k,0).A>4||tile.GetPixel(k,223).A>4||
@@ -66,7 +67,7 @@ class FestivalTests {
                             }
                         }
                     }
-                    if(!b.DisplayGift||b.Party||!b.ShowHat||!b.GiftHit(45,325))throw new Exception("All day holiday layer");
+                    if(!b.DisplayGift||b.Party||!b.ShowHat||!b.GiftHit(row>=2?383:45,325)||b.GiftHit(row>=2?45:383,325))throw new Exception("All day holiday layer");
                 }
             }
             sheet.Save("build/holidays.png",ImageFormat.Png);
@@ -102,6 +103,31 @@ class FestivalTests {
         using(var b=read.Book){
             Check(!b.PartyDue(spring)&&b.Available(spring)&&b.Coins==81&&!b.Available(year),"relaunch retains receipts");
             Draw(b);
+        }
+        var day=eve.AddYears(1);
+        for(int run=0;run<2;run++){
+            var saved=new Settings(dir);saved.Read();saved.LoadLife();
+            using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset))
+            using(var pet=new Pet(signal,saved)){
+                var actor=(Brain)typeof(Pet).GetField("brain",Flags).GetValue(pet);
+                Action<DateTime> refresh=d=>typeof(Pet).GetMethod("RefreshFestival",Flags).Invoke(pet,new object[]{d,true});
+                int prompts=0,opened=0;
+                bool yes=false;
+                Action click=()=>pet.HandleGift(day,()=>{prompts++;return yes;},url=>{
+                    Check(url=="https://yufind111-hub.github.io/yuandan/1.html","exact destination");opened++;
+                });
+                refresh(day);
+                if(run==0){
+                    click();Check(prompts==1&&opened==0&&saved.Book.Coins==105&&actor.GiftHit(383,325)&&!actor.GiftHit(45,325),"decline keeps coins and clickable Christmas Eve box");
+                    day=day.AddDays(1);refresh(day);
+                }
+                else Check(!actor.Unclaimed&&actor.GiftHit(383,325)&&!actor.GiftHit(45,325),"Christmas gift survives relaunch");
+                yes=true;click();click();
+                Check(opened==2&&prompts==3-run&&saved.Book.Coins==130&&actor.DisplayGift,"repeat confirmation without duplicate coins");
+                refresh(day.AddDays(1));click();
+                Check(!actor.DisplayGift&&prompts==3-run,"no prompt outside Christmas");
+                saved.Store(false);
+            }
         }
     }
     [STAThread] static int Main(){

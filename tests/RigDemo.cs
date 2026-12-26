@@ -58,7 +58,7 @@ internal static class RigDemo {
         Circle(g,41,41,5,Teal);Circle(g,57,25,6,Color.FromArgb(227,126,53));Circle(g,73,37,5,Teal);
         Label(g,"骨骼工坊",94,33,25,Ink,true,StringAlignment.Near);
         Stroke(g,Line,2,216,25,216,42);
-        Label(g,"团栗 6.0.0",237,34,17,Muted,false,StringAlignment.Near);
+        Label(g,"团栗 6.5.6",237,34,17,Muted,false,StringAlignment.Near);
         Stroke(g,Line,1,38,66,1082,66);
         Stroke(g,Line,1,560,108,560,558);
         Legend(g,278,"橘星","分层绑定",Color.FromArgb(255,234,202),Ochre);
@@ -96,12 +96,21 @@ internal static class RigDemo {
         bool preview=args.Length==1&&args[0]=="preview";
         if(args.Length!=0&&!preview)throw new ArgumentException("RigDemo.exe [preview]");
         Directory.CreateDirectory(Output);
+        // The single-image comparison needs a sample pack and a skeleton that
+        // are not part of the source tree, so the demo reports the gap and
+        // stops instead of dying with a missing file.
+        string singlePack="examples/绮月-全身动作包.zip";
+        string singleRig="examples/绮月.rig.json";
+        if(!File.Exists(singlePack)||!File.Exists(singleRig)){
+            Console.WriteLine("RigDemo: sample pack missing, nothing to compare.");
+            return;
+        }
         using(var parts=PosePack.Load("examples/Tangerine"))
-        using(var single=PosePack.Load("examples/绮月-全身动作包.zip"))
+        using(var single=PosePack.Load(singlePack))
         using(var image=new Bitmap(W,H,PixelFormat.Format24bppRgb))
         using(var g=Graphics.FromImage(image)){
             if(single.Skeleton!=null)single.Skeleton.Dispose();
-            single.Skeleton=Rig.Decode(File.ReadAllText("examples/绮月.rig.json"));
+            single.Skeleton=Rig.Decode(File.ReadAllText(singleRig));
             if(parts.Skeleton==null||parts.Layers==null||single.Skeleton==null||single.Layers!=null)
                 throw new InvalidDataException("请检查橘星分层包和绮月单图骨架。");
             g.SmoothingMode=SmoothingMode.AntiAlias;

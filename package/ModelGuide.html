@@ -20,7 +20,7 @@ small,footer{font-size:14px;color:#685d50}footer{padding:0 8px}details{padding-t
 </head>
 <body><main>
 <header>
-<span class="tag">团栗 6.0.0</span> Windows x64
+<span class="tag">团栗 6.5.6</span> Windows x64
 <h1>AI 模型下载指南</h1>
 <p>桌宠安装包不含大模型或语音模型。日常陪伴、投喂、玩球和节日庆祝都能直接使用。想和当前伙伴自由聊天时，任选下面一种方式即可。</p>
 </header>
@@ -123,12 +123,15 @@ small,footer{font-size:14px;color:#685d50}footer{padding:0 8px}details{padding-t
 <details open><summary>云端 AI 语音朗读</summary>
 <p>在聊天窗口点击「AI 语音设置」。选「硅基流动」，点击<a href="https://cloud.siliconflow.cn/account/ak">获取 API 密钥</a>，在面板里填写。选好音色和语速后，点击「试听」。<a href="https://docs.siliconflow.cn/docs/userguide/capabilities/text-to-speech">查看语音合成说明</a>。</p>
 <p>其他服务选「自定义」。填写语音服务根地址或完整 <code>/v1/audio/speech</code> 地址、语音模型、密钥与音色 ID。接口需要支持返回 16 位 PCM WAV。切换地址会清空对应密钥。语音设置会单独加密保存在当前 Windows 账户。</p>
-<p>硅基流动和自定义接口的「自动朗读新回复」默认关闭。打开后，所有角色的新回复包括离线聊天的回复都会发送给选定的语音服务。试听只发送试听文本。语音由 AI 合成，可能收费，不启用麦克风。点击「停止」即可取消。选择「跟随原设置」可使用已安装的本机语音或 VTuber 音频。</p>
+<p>硅基流动和自定义接口的「自动朗读新回复」默认关闭。打开后，当前角色的新回复包括离线聊天的回复都会发送给选定的语音服务。试听只发送试听文本。语音由 AI 合成，可能收费，不启用麦克风。点击「停止」即可取消。选择「本地离线」可使用已安装的本机语音或 VTuber 音频。</p>
 </details>
 <details><summary>可选的本机普通话朗读</summary>
 <p>文字聊天无需语音模型。已有本机语音组件的用户可以直接开启「朗读」。使用 VTuber 时可由服务端提供语音。</p>
+<p>安装包不带离线语音模型。已有兼容的普通话语音包时，可按角色选择音色、语速和自动朗读。语音包所在目录如下。</p>
+<code class="path">%LOCALAPPDATA%\Tuanli\engines\4.0.0\voice\runtime</code>
 </details>
 </section>
 <footer>本页不自动获取任何资源。只有点击链接或执行下载命令时才会访问相应站点。安装后可在「聊天窗口 → 聊天设置 → 模型下载指南」重新打开本页。</footer>
 </main></body>
 </html>
+

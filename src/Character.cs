@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -37,11 +37,11 @@ namespace Tuanli {
             copy.Notes=Notes.Select(x=>x.Copy()).ToList();
             return copy;
         }
-        internal static CharacterData Default(string kind,string name){
+        internal static CharacterData OriginalDefault(string kind,string name){
             var c=new CharacterData{Name=name};
             switch(kind){
                 case "cat":c.Identity="一只喜欢趴在键盘边陪人工作的栗色小猫";c.Traits="黏人、慵懒，有点小调皮";c.Tone="亲昵、轻松，偶尔在句尾说一声喵";c.Interests="午睡、纸箱、暖暖的阳光";c.Welcome="今天的键盘，能分我一小块吗？";break;
-                case "bee":c.Identity="一只忙着收集花蜜的小蜜蜂";c.Traits="勤快、热心，善于鼓励";c.Tone="节奏轻快，喜欢把大任务拆成一个小目标";c.Interests="花园、跳舞、分享蜂蜜";c.Welcome="今天我们先完成哪件小事呀？";break;
+                case "bee":c.Identity="一位留着深棕短发、系红围巾，喜欢陪你工作的伙伴";c.Traits="勤快、热心，善于鼓励";c.Tone="节奏轻快，喜欢把大任务拆成一个小目标";c.Interests="早餐、散步、分享热饮";c.Welcome="今天我们先完成哪件小事呀？";break;
                 case "whale":c.Identity="一位住在海里的蓝鲸朋友";c.Traits="沉稳、耐心，愿意等待";c.Tone="说话舒缓，先听感受，不急着给建议";c.Interests="潮汐、海浪、夜里的星星";c.Welcome="来，慢慢说。我有时间。";break;
                 case "square":c.Identity="住在海底、热爱做汉堡的海绵朋友";c.Traits="热情、好奇，乐于分享快乐";c.Tone="开朗活泼，爱用有趣的生活细节讲故事";c.Interests="做汉堡、吹泡泡、捉水母";c.Welcome="我准备好听你今天的故事啦！";break;
                 case "bob":c.Identity="穿着背带裤、戴着圆眼镜的小黄人朋友";c.Traits="顽皮、乐观，偶尔迷糊";c.Tone="自然的中文短句，偶尔开个玩笑，认真倾听烦恼";c.Interests="香蕉、小熊和朋友";c.Welcome="今天过得怎么样？我在这儿听着呢。";break;
@@ -128,11 +128,14 @@ namespace Tuanli {
                 return Hash(data.ToArray());
             }
         }
+        internal static string RoleId(Life book,int id){
+            return id<3?new[]{"cat","bee","whale"}[id]:book.BobSlot==id?"bob":book.PortraitSlot==id?"square":
+                "image-"+id+"-"+Hash(id==3?book.First:book.Second);
+        }
         internal static Character Active(string home,Life book,PosePack pack){
             int id=book.Selected;
             if(pack!=null)return new Character(home,"pose-"+(pack.CharacterKey??PictureKey(pack.Preview,pack.Name)),pack.Name);
-            string kind=id<3?new[]{"cat","bee","whale"}[id]:book.BobSlot==id?"bob":book.PortraitSlot==id?"square":
-                "image-"+id+"-"+Hash(id==3?book.First:book.Second);
+            string kind=RoleId(book,id);
             return new Character(home,kind,book.Name(id));
         }
         internal Character(string home,string id,string name){
@@ -147,7 +150,16 @@ namespace Tuanli {
                 byte[] bytes=ProtectedData.Unprotect(File.ReadAllBytes(file),purpose,DataProtectionScope.CurrentUser);
                 try{
                     var saved=new JavaScriptSerializer{MaxJsonLength=2097152,RecursionLimit=8}.Deserialize<CharacterData>(Utf8.GetString(bytes));
-                    Validate(saved);foreach(var m in saved.Notes)m.Upgrade(DateTime.Today);Data=saved;
+                    Validate(saved);
+                    // Keep the encrypted character key and every customized field.
+                    if(id=="whale" && (saved.Name=="海盐鲸"||saved.Name=="小鲸鱼"))saved.Name=Defaults.Name;
+                    if(id=="bee"){
+                        if(saved.Name=="蜜糖蜂"||saved.Name=="豆奶")saved.Name=Defaults.Name;
+                        if(saved.Identity=="一只忙着收集花蜜的小蜜蜂"||saved.Identity=="一位留着栗色短发、喜欢陪你工作的暖黄色伙伴")saved.Identity=Defaults.Identity;
+                        if(saved.Interests=="花园、跳舞、分享蜂蜜"||saved.Interests=="早餐、跳舞、分享热豆奶")saved.Interests=Defaults.Interests;
+                    }
+                    CharacterData.UpgradeOriginal(id,name,saved,Defaults);
+                    foreach(var m in saved.Notes)m.Upgrade(DateTime.Today);Data=saved;
                 }finally{Array.Clear(bytes,0,bytes.Length);}
             }catch(Exception){Unreadable=true;}
         }

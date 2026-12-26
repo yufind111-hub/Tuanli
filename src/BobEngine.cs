@@ -16,18 +16,51 @@ using Map = System.Collections.Generic.Dictionary<string,object>;
 namespace Tuanli {
     internal enum ChatMode { Offline, VTuber, Compatible }
 
+    // 一条「兼容 OpenAI」接口预设：名称只是标签，真正发请求的仍是 Url/Model/Key。
+    internal sealed class ApiPreset {
+        public string Name="",Url="",Model="",Key="";
+        internal ApiPreset Clone(){return (ApiPreset)MemberwiseClone();}
+        internal bool Same(ApiPreset other){
+            return other!=null&&Name==other.Name&&Url==other.Url&&Model==other.Model&&Key==other.Key;
+        }
+        internal string Label(){
+            Uri uri;
+            string host=Uri.TryCreate(Url,UriKind.Absolute,out uri)?uri.Host:Url;
+            return Name+"  ·  "+host+"  ·  "+Model;
+        }
+        public override string ToString(){return Label();}
+    }
+
     // ChatProfile persists connection fields. ChatArchive and VoiceProfile are separate.
     internal sealed class ChatOptions {
         public ChatMode Mode;
         internal string LocalId=OfflineLibrary.Original;
         public string Vt="ws://127.0.0.1:12393/client-ws", Url="http://127.0.0.1:11434/v1", Model="qwen3:1.7b", Key="";
         public bool Speak;
-        internal ChatOptions Copy(){return (ChatOptions)MemberwiseClone();}
+        // 已保存的接口预设。Url/Model/Key 始终是「当前生效」的那一组，
+        // 预设只是把它们记下来，方便在不同服务商之间来回切。
+        public List<ApiPreset> Presets=new List<ApiPreset>();
+        internal ChatOptions Copy(){
+            var copy=(ChatOptions)MemberwiseClone();
+            copy.Presets=new List<ApiPreset>();
+            if(Presets!=null)foreach(var preset in Presets)copy.Presets.Add(preset.Clone());
+            return copy;
+        }
         internal void SetConnection(ChatOptions other){
             Mode=other.Mode;Vt=other.Vt;Url=other.Url;Model=other.Model;Key=other.Key;LocalId=other.LocalId;
+            Presets=new List<ApiPreset>();
+            if(other.Presets!=null)foreach(var preset in other.Presets)Presets.Add(preset.Clone());
         }
         internal bool SameConnection(ChatOptions other){
-            return Mode==other.Mode&&Vt==other.Vt&&Url==other.Url&&Model==other.Model&&Key==other.Key&&LocalId==other.LocalId;
+            return Mode==other.Mode&&Vt==other.Vt&&Url==other.Url&&Model==other.Model&&Key==other.Key&&
+                LocalId==other.LocalId&&SamePresets(other.Presets);
+        }
+        bool SamePresets(List<ApiPreset> other){
+            int count=Presets==null?0:Presets.Count;
+            int theirs=other==null?0:other.Count;
+            if(count!=theirs)return false;
+            for(int i=0;i<count;i++)if(!Presets[i].Same(other[i]))return false;
+            return true;
         }
         public static Uri CompletionUrl(string endpoint){return ApiUrl(endpoint,"/chat/completions");}
         internal static Uri ApiUrl(string endpoint,string suffix){

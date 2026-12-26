@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -21,27 +21,44 @@ namespace Tuanli {
         double moved=2*step*Gait.Progress(half);
         return side==Support?moved-.5*step:moved+.5*step-2*step*U*U*(3-2*U);
     }
-    public Motion(Brain b,float scale,float elevation,bool walking):this(){
-        Walking=walking;
+    public static int View(double strength){return strength>.75?2:strength>.245?1:0;}
+    public double FootRise(int side){
+        if(!Turning)return 54*Lift(side);
+        double contact=Turn<.5?(side<0?Turn:0):(side>0?Turn-1:0);
+        double arc=(float)Math.Sin(Tau*contact);
+        return 20*arc*arc;
+    }
+    public double FootPitch(int side){return Lift(side)*(3.7-14*Math.Cos(U*Math.PI));}
+    public double Follow(int side){return side*Support*Math.Cos(Math.PI*U-.45)*Drive;}
+    public double Lean {get{return -1.45*Drive+1.15*Swing;}}
+    public double Nod {get{return -.55*Drive+.7*Swing;}}
+    public double Settle {get{return Turning?9*Math.Pow((float)Math.Sin(Turn*2*Math.PI),2)-4*(float)Math.Sin(Turn*Math.PI):0;}}
+    public Motion(Brain b,float scale,float elevation,bool walking,float? heading=null):this(){
         var cycle=b.Steps;
         double facing=walking&&b.TravelPhase.HasValue&&!b.Settling?b.TravelTurn:b.SeaHeading;
         if(walking&&!b.TravelPhase.HasValue&&b.Stride!=0)facing=b.Stride;
+        if(heading.HasValue)facing=heading.Value;
+        this=new Motion(b.WalkPhase,facing,cycle.Weight,Gait.For(b.Nature).Distance/scale,
+            walking?elevation/scale:4*Math.Sin(b.Time*2.6),walking,b.Time);
+    }
+    internal Motion(double turns,double facing,double weight,double distance,double rise,bool walking=true,double time=0):this(){
+        Walking=walking;
         Sign=facing<0?1:-1;
         Body=Math.Min(1,Math.Abs(facing));
         Look=Math.Min(1,Body*1.13);
         Rear=Body;
         Turning=Body<.999;
         Turn=.5*(1-facing);
-        double phase=2*WalkCycle.Wrap(b.WalkPhase);
+        double phase=2*WalkCycle.Wrap(turns);
         U=phase%1;
         Support=phase<1?1:-1;
-        Drive=walking?cycle.Weight*Body:0;
-        step=Gait.For(b.Nature).Distance*.5/scale*Drive;
+        Drive=walking?weight*Body:0;
+        step=distance*.5*Drive;
         Arm=Support*Math.Cos(Math.PI*U-.14)*Drive;
         Swing=Support*Math.Sin(Math.PI*U-.16)*Drive;
         Arc=Math.Pow(Math.Sin(Math.PI*U),2)*Drive;
-        Rise=walking?elevation*Body/scale:4*Math.Sin(b.Time*2.6);
-        RestSwing=walking?0:2*Math.Sin(b.Time*2.6-.9);
+        Rise=walking?rise*Body:rise;
+        RestSwing=walking?0:2*Math.Sin(time*2.6-.9);
     }
  }
  internal sealed class Tide:IDisposable {
@@ -82,22 +99,14 @@ namespace Tuanli {
         g.DrawImage(p,new RectangleF(x,y+h*top,w,h*(end-top)),
           new RectangleF(0,p.Height*top,p.Width,p.Height*(end-top)),GraphicsUnit.Pixel);
     }
-    static int View(double strength){return strength>.75?2:strength>.245?1:0;}
     void Leg(Motion m,int s){
-        bool front=View(m.Body)==0;
+        bool front=Motion.View(m.Body)==0;
         double lift=m.Lift(s);
         double lane=m.Track(s);
-        double tip=m.Ankle(s),phase=m.U;
-        double rise=lift*(54);
-        if(m.Turning){
-            // Pick up the outside shoe, plant it, then bring the new lead foot round.
-            double t=m.Turn;
-            double contact=t<.5?(s<0?t:0):(s>0?t-1:0);
-            rise=20*Math.Pow(S(Motion.Tau*contact),2);
-        }
+        double tip=m.Ankle(s),rise=m.FootRise(s);
         double x=512+lane+tip;
         double y=m.Floor(s)-rise;
-        double pitch=lift*(3.7-14*Math.Cos(phase*Math.PI));
+        double pitch=m.FootPitch(s);
         double ankle=y-83;
         // Fold the trailing knee forward from the hip. Only the ankle
         // follows the planted contact, so the cuff can rotate in place.
@@ -116,10 +125,10 @@ namespace Tuanli {
     void Arm(Motion m,int s){
         // Left-facing local coordinates: the near shoulder is behind
         // the waist centreline. View-right is the mirrored pose.
-        bool front=View(m.Body)==0;
+        bool front=Motion.View(m.Body)==0;
         int id=front||s>0?6:5;
         double lead=s*m.Arm;
-        double follow=s*m.Support*Math.Cos(Math.PI*m.U-.45)*m.Drive;
+        double follow=m.Follow(s);
         double side=m.Body;
         double anchor=512+s*112+(s>0?-16:23)*side;
         double angle=(s>0?-8:-1.5)*side-14*lead-4*s*(1-side);
@@ -176,15 +185,15 @@ namespace Tuanli {
         }
         double time=(m.Support==1?0:Math.PI)+m.U*Math.PI;
         double bob=-m.Rise;
-        double settle=m.Turning?9*Math.Pow(S(m.Turn*2*Math.PI),2)-4*S(m.Turn*Math.PI):0;
+        double settle=m.Settle;
         double dy=bob+settle, hip=9*m.Swing;
-        double lean=-1.45*m.Drive+1.15*m.Swing;
+        double lean=m.Lean;
         // Locate the skull, headband, fins and back hair from one neck
         // pivot. Re-centre it continuously as the face turns to camera.
         double hx=hip*.66+34*m.Look-2*m.Drive;
         double hy=dy*.94+6*m.Look+1.2*S(2*time-.6)*m.Drive;
-        double nod=-.55*m.Drive+.7*m.Swing;
-        int gaze=View(m.Look),torso=View(m.Body);
+        double nod=m.Nod;
+        int gaze=Motion.View(m.Look),torso=Motion.View(m.Body);
         // Tail is occluded by the dress as the pelvis turns past the camera.
         if(m.Rear>.035){
             var tail=At(553+hip,870+dy*.69,-3.3+4.1*S(time-.92)*m.Drive+1.8*S(2*time+.1)*m.Drive

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -47,6 +47,76 @@ internal class RigMotionTests {
             Check(wrist.X>395&&wrist.X<510,"wrist at keyboard "+wrist);
             brain.Skin=null;
         }
+    }
+    static void CheckDeskHands(PosePack p){
+        var motion=new RigMotion();
+        var layers=new RigLayers(p.Layers.Canvas.Width,p.Layers.Canvas.Height);
+        layers.Board=p.Layers.Board;layers.Mouse=p.Layers.Mouse;
+        layers.DeskForeshortening=28;
+        layers.Masks[0]=(1<<16)-1;
+        int w=layers.Canvas.Width,h=layers.Canvas.Height;
+        motion.Sample(p.Skeleton,w,h,0,4,layers,null);
+        Check(!motion.UseHandBacks,"unchanged by default");
+        layers.DeskHandBacks=true;
+        foreach(int mode in new[]{4,9}){
+            for(int f=0;f<180;f++){
+                motion.Sample(p.Skeleton,w,h,f/60.0,mode,layers,null);
+                Check(motion.UseHandBacks,"desk hand pose");
+                for(int j=0;j<2;j++){
+                    var hand=motion.HandBacks[j];
+                    var anchor=hand.Map.At(PointF.Empty);
+                    var thumb=hand.Map.At(new PointF(18,10));
+                    var cuff=motion.DeskBones[3+j*2].At(p.Skeleton.At(3+j*3,w,h));
+                    Check(Gap(cuff,anchor)<.002,"dorsal wrist");
+                    var sleeve=motion.DeskTexture(3+j*2).At(p.Skeleton.At(3+j*3,w,h));
+                    var elbow=motion.DeskBones[2+j*2].At(p.Skeleton.At(2+j*3,w,h));
+                    Check(Gap(sleeve,elbow)>Gap(cuff,elbow),"sleeve overlaps wrist");
+                    if(mode==4){
+                        var shoulder=motion.DeskBones[2+j*2].At(p.Skeleton.At(1+j*3,w,h));
+                        Check(elbow.Y>shoulder.Y&&Math.Abs(elbow.X-shoulder.X)<.5*(elbow.Y-shoulder.Y),"relaxed upper arms");
+                    }
+                    Check(j==0?thumb.X>anchor.X:thumb.X<anchor.X,"inward thumbs");
+                    Check(hand.Frame>=0&&hand.Frame<21,"hand frame range");
+                }
+            }
+        }
+        foreach(int mode in new[]{1,2,3,5}){
+            motion.Sample(p.Skeleton,w,h,0,mode,layers,null);
+            Check(!motion.UseHandBacks,"walk and gestures retain hand art");
+        }
+    }
+    static void CheckProjectedDesk(PosePack p,string home){
+        var layers=p.Layers;
+        var original=layers.DeskForeshortening;
+        var motion=new RigMotion();
+        int w=layers.Canvas.Width,h=layers.Canvas.Height;
+        try{
+            motion.Sample(p.Skeleton,w,h,0,9,layers,null);
+            Check(motion.DeskBones==null,"default desk");
+            layers.DeskForeshortening=28;
+            foreach(int action in new[]{4,9}){
+                for(int frame=0;frame<180;frame++){
+                    motion.Sample(p.Skeleton,w,h,frame/60.0,action,layers,null);
+                    var bones=motion.DeskBones;
+                    Check(bones!=null,"projected desk");
+                    for(int j=0;j<2;j++){
+                        int n=2+2*j;
+                        var elbow=p.Skeleton.At(2+3*j,w,h);
+                        var wrist=p.Skeleton.At(3+3*j,w,h);
+                        Check(Gap(bones[n].At(elbow),bones[n+1].At(elbow))<.002,"desk elbow");
+                        Check(Gap(bones[n+1].At(wrist),bones[10+j].At(wrist))<.002,"desk cuff");
+                        Check(Gap(bones[10+j].At(wrist),bones[10+j].At(new PointF(wrist.X,wrist.Y+50)))<35,"desk hand");
+                    }
+                }
+            }
+            foreach(int action in new[]{1,2,3,5}){
+                motion.Sample(p.Skeleton,w,h,0,action,layers,null);
+                Check(motion.DeskBones==null,"reset projection");
+            }
+            string path=Path.Combine(home,"desk-snapshot.zip");
+            p.SaveSnapshot(path);
+            using(var copy=PosePack.Load(path))Check(copy.Layers.DeskForeshortening==28,"desk setting restored");
+        }finally{layers.DeskForeshortening=original;}
     }
     static void CheckSnapshot(PosePack p,string home){
         var storage=new PoseStorage(home);
@@ -136,7 +206,7 @@ internal class RigMotionTests {
             using(var pack=PosePack.Load(args.Length==0?"examples/Tangerine":args[0])){
                 Check(pack.Skeleton!=null&&pack.Layers.Parts.Count==12&&pack.Preview.Width==768,"layers");
                 Check(pack.Preview.GetPixel(2,2).A<16&&pack.Preview.GetPixel(384,270).A>160,"transparency");
-                Render(pack);Geometry(pack.Skeleton,pack.Layers,768,1080);Controls(pack);CheckSnapshot(pack,root);
+                Render(pack);Geometry(pack.Skeleton,pack.Layers,768,1080);Controls(pack);CheckSnapshot(pack,root);CheckProjectedDesk(pack,root);CheckDeskHands(pack);
                 using(var fit=Rig.Fit(pack.Preview)){
                     Check(fit.Points[1]>.32&&fit.Points[1]<.61&&fit.Points[2]<fit.Points[8],"fit chibi "+fit.Encode());
                     Console.WriteLine("Fit neck "+fit.Points[1]);

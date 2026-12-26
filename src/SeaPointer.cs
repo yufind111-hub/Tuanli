@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace Tuanli {
     // The desktop and preview use the same normalized samples. Track raw
@@ -22,7 +22,11 @@ namespace Tuanli {
         // Keep the keyboard visible briefly after the wrist has returned.
         // That dwell must not reserve the hand or enable another mouse click.
         internal bool SeaUsingPointer {get{return Time<reachEnd+1.35;}}
-        bool SeaDeskActive {get{return !Party&&(SkinUsesRig||Friend==Companion.Whale&&!ImageBody);}}
+        internal bool DoubaoDesk {get{return Friend==Companion.Bee&&Picture==null&&Skin==null;}}
+        internal bool JoinedDesk {get{return Skin==null&&Picture!=null&&
+            (Picture.Tag is IBobPortrait||Object.Equals(Picture.Tag,"square"));}}
+        internal bool UsesDeskPointer {get{return SkinUsesRig||DoubaoDesk||JoinedDesk||Friend==Companion.Whale&&!ImageBody;}}
+        bool SeaDeskActive {get{return !Party&&UsesDeskPointer;}}
         partial void SeaDeskLayout(ref bool busy,ref double reach){
             if(!SeaDeskActive)return;
             busy=Time<reachEnd+SeaReturn;

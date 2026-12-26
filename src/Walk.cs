@@ -47,13 +47,13 @@ namespace Tuanli {
         }
         public void Step(double dt,Brain lead,bool roam,Point target,DesktopWorld world,Rectangle[] obstacles){
             b.Tick(dt);b.Theme=lead.Theme;b.Weather=lead.Weather;
-            if(roam&&b.State==Mood.Idle&&!Capture){
+            if(roam&&b.State==Mood.Idle&&!Capture&&(b.Actions==null||!b.Actions.Holds(b.Time))){
                 Location=world==null?path.Step(Screen.FromRectangle(Bounds).WorkingArea,Size,Location,b,dt):
                                      path.Step(world,Size,Location,b,dt,obstacles);
             }
             else path.Reset(b);
             if(b.Time<next)return;
-            next=b.Time+(roam||b.Settling||b.State!=Mood.Idle?.032:.07);
+            next=b.Time+(roam||b.Settling||b.State!=Mood.Idle||b.Actions!=null&&b.Actions.Active?.032:.07);
             sprite.Canvas.Clear(Color.Transparent);
             art.Frame(sprite.Canvas,Width,Height,b,Math.Sign(target.X-(Left+Width/2))*.84f,0);
             sprite.Present(Handle,Location);

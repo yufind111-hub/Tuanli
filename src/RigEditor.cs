@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -13,7 +13,9 @@ namespace Tuanli {
         static readonly Color paper=Color.FromArgb(255,251,244),ink=Color.FromArgb(62,52,45),
             muted=Color.FromArgb(114,103,94),line=Color.FromArgb(231,222,210),teal=Color.FromArgb(24,116,99),
             mint=Color.FromArgb(218,241,232),orange=Color.FromArgb(226,111,49);
-        static readonly string[] joints={"颈部","左肩","左肘","左手","右肩","右肘","右手","左髋","左膝","左脚","右髋","右膝","右脚"};
+        static readonly string[] paws={"颈根","远前肩","远前肘","远前爪","近前肩","近前肘","近前爪","远后髋","远后膝","远后爪","近后髋","近后膝","近后爪"};
+        string[] joints {get{return rig.Structure==2?paws:human;}}
+        static readonly string[] human={"颈部","左肩","左肘","左手","右肩","右肘","右手","左髋","左膝","左脚","右髋","右膝","右脚"};
         static readonly string[] guide={"放在头部与躯干的连接处。","对准上臂与躯干的连接处。","对准手臂弯曲的位置。","放在手掌中心。",
             "对准大腿与躯干的连接处。","对准腿部弯曲的位置。","放在脚踝附近。"};
         readonly Bitmap image;
@@ -56,12 +58,15 @@ namespace Tuanli {
             Add("undo","撤销",366,80,72,34,Undo);
             Add("reset","重置",446,80,74,34,()=>Replace(Rig.Decode(initial),false));
             Add("pause","暂停预览",406,80,114,34,Pause);
-            Add("fit","按轮廓定位",560,107,126,39,()=>Replace(Rig.Fit(image),true));
-            Add("normal","标准人形",694,107,95,39,()=>Replace(Rig.Template(false),true));
-            Add("small","Q 版人形",797,107,95,39,()=>Replace(Rig.Template(true),true));
+            Add("fit","按轮廓定位",560,107,126,33,()=>Replace(Rig.Fit(image),true));
+            Add("normal","标准人形",694,107,95,33,()=>Replace(Rig.Template(false),true));
+            Add("small","Q 版人形",797,107,95,33,()=>Replace(Rig.Template(true),true));
+            Add("united","头身一体",560,148,162,34,()=>Replace(Rig.Unified(),true));
+            Add("quad","四足宠物",730,148,162,34,()=>Replace(Rig.Quadruped(),true));
             Choice(joint,"joint","当前关节",joints,560,247,164,0);
-            joint.SelectedIndexChanged+=delegate{Play(false);};
+            joint.SelectedIndexChanged+=delegate{if(!sync)Play(false);};
             Add("mirror","左右对称",742,242,150,35,()=>{mirror=!mirror;Play(false);});
+            Controls["mirror"].Enabled=rig.Structure!=2;
             Choice(motion,"motion","预览动作",Rig.Names,560,381,332,rig.Motion);
             motion.SelectedIndexChanged+=delegate{
                 if(sync||motion.SelectedIndex<0)return;
@@ -110,6 +115,9 @@ namespace Tuanli {
             string before=rig.Encode();
             if(record&&before!=next.Encode())Remember(before);
             rig.Dispose();rig=next;sync=true;
+            for(int i=0;i<joints.Length;i++)joint.Items[i]=joints[i];
+            if(rig.Structure==2)mirror=false;
+            Controls["mirror"].Enabled=rig.Structure!=2;
             motion.SelectedIndex=rig.Motion;strength.Value=rig.Strength;sync=false;
             Play(false);
         }
@@ -267,13 +275,12 @@ namespace Tuanli {
                     g.FillEllipse(b,24,36,10,10);g.FillEllipse(b,47,30,10,10);g.FillEllipse(a,33,18,12,12);
                 }
                 Word(g,"骨骼工坊",72,32,24,ink,true);
-                Word(g,layers==null?"单图绑定   ·   13 个关节":"分层绑定   ·   13 个关节",188,35,14,muted);
+                Word(g,(layers==null?"单图":"分层")+"   ·   "+(rig.Structure==2?"四足宠物":rig.Structure==1?"头身一体":"人形")+"   ·   13 个关节",188,35,14,muted);
                 Word(g,"起始骨架",560,81,18,ink,true);
-                Word(g,layers==null?"建议使用正面透明全身图，四肢尽量分开。":"分件已按照画布对齐。点重置可恢复原骨架。",560,168,14,muted);
                 Word(g,"关节微调",560,217,18,ink,true);
-                Word(g,"左右以画面为准",791,218,13,muted);
+                Word(g,rig.Structure==2?"侧身朝右，按远近分":"左右以画面为准",791,218,13,muted);
                 int i=joint.SelectedIndex;
-                Word(g,joints[i]+"   "+guide[i==0?0:1+(i-1)%3+(i>6?3:0)],560,302,14,teal,true);
+                Word(g,rig.Structure==2?joints[i]+"   "+(i==0?"头与躯干连接处":i%3==0?"爪垫落地点":i%3==1?"贴近躯干":"腿部弯折点"):joints[i]+"   "+guide[i==0?0:1+(i-1)%3+(i>6?3:0)],560,302,14,teal,true);
                 Word(g,"动作预览",560,354,18,ink,true);
                 if(rig.Motion==0)Word(g,"自动轮播",834,355,13,muted);
                 Word(g,"幅度",560,445,14,muted);
@@ -302,7 +309,10 @@ namespace Tuanli {
                 g.DrawLine(axis,280,118,280,539);
             using(var edge=new Pen(Color.FromArgb(203,Color.White),5))using(var bone=new Pen(teal,2)){
                 foreach(var pen in new[]{edge,bone}){
-                    for(int k=1;k<13;k+=3)g.DrawLines(pen,new[]{Dot(0),Dot(k),Dot(k+1),Dot(k+2)});
+                    for(int k=1;k<13;k+=3){
+                        int parent=rig.Structure==2&&k>6?k-6:0;
+                        g.DrawLines(pen,new[]{Dot(parent),Dot(k),Dot(k+1),Dot(k+2)});
+                    }
                     g.DrawLine(pen,Dot(7),Dot(10));
                 }
             }

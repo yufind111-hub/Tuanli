@@ -129,7 +129,11 @@ class PersonaTests {
         }
         var reloaded=new Character(root,"whale","海盐鲸");
         var c=reloaded.Data;
-        Check(!reloaded.Unreadable&&c.Name==sassy.Name&&c.Profiles.Count==3&&c.Profiles[1].Name==gentle.Name,"three profiles, dedup and encrypted restart");
+        // The built-in whale keeps its own name. "海盐鲸" and the legacy "小鲸鱼"
+        // are reserved built-in identities, so an imported card can never take them over.
+        Check(!reloaded.Unreadable&&c.Name==CharacterData.Default("whale","海盐鲸").Name&&c.Profiles.Count==3&&
+              c.Profiles[1].Name==gentle.Name&&c.Profiles[2].Name==sassy.Name,
+              "three profiles, dedup and encrypted restart, built-in name kept");
         Check(c.Address=="private-name"&&c.CloseAddress=="private-close"&&c.Hearts==80&&c.Notes.Single().Text=="private-remark"&&c.RemoteModel=="offline-secret","personal data stays with character");
         Check(new Character(root,"bee","蜂").Data.Profiles.Count==0,"shelf isolation");
         var draft=c.Copy();draft.Profiles[1].Apply(draft);draft.CueLines[0]="changed";draft.Clock[0].Name="changed";

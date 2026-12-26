@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -15,8 +15,9 @@ namespace Tuanli {
             }
         }
         internal bool SeaSide {
-            get{return Friend==Companion.Whale&&State==Mood.Idle&&!WhaleTyping&&!Party&&!Talking&&
-                CurrentFace==Affect.Neutral&&Drowsiness<.03&&Tide.Available;}
+            get{return Friend==Companion.Whale&&State==Mood.Idle&&(Stride!=0||(Settling&&WalkMovie==null))&&
+                !ImageBody&&WalkMovie==null&&Climb==0&&Roll==0&&Airborne==0&&
+                Tide.Available;}
         }
         internal bool WhaleHeadHit(float x,float y){
             if(SeaSide){
@@ -32,6 +33,7 @@ namespace Tuanli {
             else if(y>=103 && y<=169 && (x<142 || x>248))HighFive(x<190?-1:1);
             else if(typing && y>=246 && y<=292 && x>108 && x<335)HighFive(x<186?-1:1);
             else if(!typing && y>=187 && y<=240 && x>129 && x<245 && Math.Abs(x-182)>15)HighFive(x<182?-1:1);
+            else if(WhaleHeadHit(x,y))PatHead(x);
             else Poke();
         }
     }
@@ -69,20 +71,20 @@ namespace Tuanli {
         }
         const float SeaStandingScale=.225f;
         Tide tide;
-        void SidePose(Brain b,float time,float floor,float elevation,bool moving){
+        void SidePose(Brain b,float time,float floor,float elevation){
             if(tide==null)tide=new Tide();
             // Reserve the full 20-unit rise, including the hair curl at
             // small desktop scales. Step length stays in screen coordinates.
             const float z=.298f;
-            var motion=new Motion(b,z,elevation,moving);
+            var motion=new Motion(b,z,elevation,true);
             tide.Draw(g,motion,z,215-512*z,floor-1108*z);
             float pin=215+motion.Sign*64*(float)motion.Look;
             if(festiveHat)HatAt(215,52-elevation,0,.67f,time);
             else SeaPin(pin,92-elevation,.84f,time);
         }
         void SeaWalk(Brain b,float time,float lean,float lift){
-            if(Tide.Available&&b.Climb==0&&b.Roll==0&&b.Airborne==0){
-                SidePose(b,time,346,lift,true);return;
+            if(b.SeaSide){
+                SidePose(b,time,346,lift);return;
             }
             float z=b.Climb!=0||b.Roll!=0?.214f:SeaStandingScale-.011f*b.Airborne;
             var pose=At(215,345,0,z,z);
@@ -96,7 +98,7 @@ namespace Tuanli {
                       float dx,float dy,float angle,float scale,float squash){
             Mood m=b.State;
             if(b.WhaleTyping)LayeredDesk(b,time);
-            else if(b.SeaSide)SidePose(b,time,344,0,false);
+            
             else{
                 float tired=(float)b.Drowsiness;
                 float size=SeaStandingScale*scale*(1-.085f*tired);

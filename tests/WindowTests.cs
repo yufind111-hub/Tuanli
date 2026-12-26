@@ -20,6 +20,10 @@ internal class WindowTests {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
+        // Pin the festival clock. During the party animation the pet ignores
+        // clicks, so a suite must not depend on the day it happens to run.
+        Func<DateTime> clock=FestivalDates.Clock;
+        FestivalDates.Clock=()=>new DateTime(2026,6,15,10,0,0);
         try{
             string dir=Path.GetFullPath("build/window-profile/"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
@@ -44,9 +48,13 @@ internal class WindowTests {
                     SendMessage(pet.Handle,msg,new IntPtr(msg==513?1:0),new IntPtr(a+(b<<16)));
                 };
                 mouse(512,180,119);mouse(512,229,119);
-                Check(brain.State==Mood.Pet,"stroke");
+                Check(brain.State!=Mood.Pet,"cursor movement does not pet");
+                mouse(513,209,119);
+                Check(brain.State!=Mood.Pet,"press alone does not pet");
+                mouse(514,209,119);
+                Check(brain.State==Mood.Pet,"head click pets");
                 foreach(var m in new[]{Mood.Poke,Mood.Sad,Mood.Angry}){
-                    mouse(513,209,156);mouse(514,209,156);
+                    mouse(513,209,264);mouse(514,209,264);
                     Check(brain.State==m,"poke: "+m);
                 }
                 var prev=pet.Location;
@@ -69,11 +77,11 @@ internal class WindowTests {
                 pet.Command("theme",3);pet.Command("volume",40);pet.Command("sound",0);
                 mouse(516,185,120);mouse(517,185,120);
                 var panel=Field<PetPanel>(pet,"panel");
-                Check(panel!=null&&panel.Visible,"context panel");
+                Check(panel!=null&&panel.Visible&&panel.TopMost&&panel.Owner==pet,"owned topmost context panel");
                 ((Button)panel.Controls[26]).PerformClick();
-                Check(brain.Friend==Companion.Bee&&brain.Theme==3,"bee with accessory");
-                mouse(513,365,172);mouse(514,365,172);
-                Check(brain.State==Mood.Tail,"flutter response");
+                Check(brain.Friend==Companion.Bee&&brain.Theme==3,"Dounai with accessory");
+                mouse(513,287,267);mouse(514,287,267);
+                Check(brain.State==Mood.Five&&brain.PawSide==1,"Dounai hand response");
                 ((Button)panel.Controls[27]).PerformClick();
                 Check(brain.Friend==Companion.Whale,"whale selected");
                 ((Button)panel.Controls[0]).PerformClick();
@@ -99,5 +107,6 @@ internal class WindowTests {
             }
             return 0;
         }catch(Exception e){Console.Error.WriteLine(e);return 1;}
+        finally{FestivalDates.Clock=clock;}
     }
 }

@@ -1,9 +1,12 @@
-using System;
+﻿using System;
 using System.Globalization;
 
 namespace Tuanli {
     internal enum Festival { None, ChristmasEve, Christmas, NewYear, SpringFestival }
     internal static class FestivalDates {
+        // The local clock is the only source of the festival day. Tests pin it so a
+        // suite never depends on the date it happens to run.
+        internal static Func<DateTime> Clock = () => DateTime.Now;
         static readonly ChineseLunisolarCalendar lunar=new ChineseLunisolarCalendar();
         internal static Festival On(DateTime local){
             if(local.Month==12&&local.Day==24)return Festival.ChristmasEve;
@@ -46,7 +49,8 @@ namespace Tuanli {
         internal float OpenAge {get{return (float)(Time-openAt);}}
         internal bool HolidayJoy {get{return Party&&OpenAge>=0&&OpenAge<2.3;}}
         internal string GiftNote {get;private set;}
-        internal bool DisplayGift {get{return Unclaimed&&!QuietGuest&&Stride==0&&!Sleeping&&!Playing&&State!=Mood.Drag;}}
+        internal bool ChristmasGift {get{return Season==Festival.ChristmasEve||Season==Festival.Christmas;}}
+        internal bool DisplayGift {get{return (Unclaimed||ChristmasGift)&&!QuietGuest&&Stride==0&&!Sleeping&&!Playing&&State!=Mood.Drag;}}
         internal void SetDay(Festival day,int year,bool available){
             if(Season!=day){CancelParty();Season=day;Greeting=FestivalDates.Title(day,year);}
             Unclaimed=ShowHat&&available;
@@ -76,11 +80,15 @@ namespace Tuanli {
             get{
                 if(opened||OpenAge>=0)return GiftNote;
                 if(PartyAge<2.65||!Unclaimed)return Greeting;
+                if(ChristmasGift)return "点右下角拆礼物";
                 return Season==Festival.SpringFestival?"点左下角拆红包":"点左下角拆礼物";
             }
         }
+        internal int ChristmasBoxX {get{return Party?377:383;}}
         internal bool GiftHit(int x,int y){
             if(!DisplayGift)return false;
+            if(ChristmasGift)return Math.Abs(x-ChristmasBoxX)<=(Party?53:38)&&y<=362&&
+                (Party?PartyAge>.38f&&y>=224:y>=274);
             return Party?PartyAge>.38f&&x>=9&&x<=114&&y>=224&&y<=362:
                          x>=9&&x<=84&&y>=274&&y<=362;
         }

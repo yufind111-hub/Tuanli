@@ -56,9 +56,9 @@ namespace Tuanli
         void Face(Mood mood,float gx,float gy,float blink,float t,float v,float time,float chew,float tired) {
             float fold=mood==Mood.Angry?29*v:mood==Mood.Sad?25*v:mood==Mood.Pet?15*v:mood==Mood.Tail?20*v:0;
             if(friend==Companion.Cat){CatHead(time,fold,tired);Fur(time);}
-            else if(friend==Companion.Bee)BeeHead(time,fold,tired);
+            else if(friend==Companion.Bee){SoyHead(mood,blink,time,v,chew,tired);return;}
             else WhaleHead(time,fold,tired);
-            if(festiveHat)HatAt(friend==Companion.Bee?4:22,friend==Companion.Whale?-63:-70,7,.91f,time);
+            if(festiveHat)HatAt(22,friend==Companion.Whale?-63:-70,7,.91f,time);
             else if(theme!=0){
                 var pin=At(83,-51,16,1.05f,1.05f);
                 E(1,5,22,21,"36A84B24");

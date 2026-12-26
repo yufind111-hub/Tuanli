@@ -54,7 +54,16 @@ namespace Tuanli {
                 }
             };
             service=Field("服务地址",vt,options.Vt,106);
-            remote=new Control[]{Field("接口地址",url,options.Url,106),url,Field("模型名称",model,options.Model,146),model,Field("密钥（可选）",key,options.Key,186),key};
+            // 地址框让出右侧一段，放「预设」入口。三条连接字段仍留在主面板，
+            // 预设只负责把它们存成可切换的几组。
+            var presets=ButtonAt("预设…",346,Color.FromArgb(220,242,234),Teal);
+            presets.SetBounds(346,105,68,30);presets.Name="apiPresets";
+            presets.Font=new Font(Font.FontFamily,9f);
+            presets.Click+=delegate{EditPresets();};
+            remote=new Control[]{Field("接口地址",url,options.Url,106),url,presets,
+                Field("模型名称",model,options.Model,146),model,Field("密钥（可选）",key,options.Key,186),key};
+            // Field() 会把输入框摆回 292 宽，所以收窄要放在它之后。
+            url.Width=220;
             vt.Name="vt";url.Name="url";model.Name="model";key.Name="key";
             key.UseSystemPasswordChar=true;
             key.Width=202;
@@ -91,6 +100,26 @@ namespace Tuanli {
             key.TextChanged+=delegate{clearKey.Enabled=key.TextLength>0;QueueSave();};
             model.TextChanged+=delegate{QueueSave();};
             vt.TextChanged+=delegate{QueueSave();};
+        }
+        // 预设的管理放在独立窗口里，主面板只保留一行「预设…」入口。
+        // 只保存不改连接时 Selected 为 null；点了「用这条」才回填地址和模型。
+        void EditPresets(){
+            using(var dialog=new ApiPresetsDialog(settings.Presets)){
+                if(dialog.ShowDialog(this)!=DialogResult.OK)return;
+                var next=settings.Copy();
+                next.Presets=dialog.Result;
+                next.Mode=ChatMode.Compatible;
+                var picked=dialog.Selected;
+                if(picked!=null){next.Url=picked.Url;next.Model=picked.Model;next.Key=picked.Key;}
+                if(!Write(next))return;
+                if(picked==null){
+                    Status("接口预设已保存，共 "+next.Presets.Count+" 条。",false);
+                    return;
+                }
+                // 先改地址（会清空密钥），最后再写回密钥，避免刚填的 token 被清掉。
+                url.Text=picked.Url;model.Text=picked.Model;key.Text=picked.Key;
+                Status("已切换到「"+picked.Name+"」，点「完成」生效。",false);
+            }
         }
         // Extract the embedded, self-contained page only on an explicit user click.
         // No redirects, remote scripts or downloads are needed to read the instructions.

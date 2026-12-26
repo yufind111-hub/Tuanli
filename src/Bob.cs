@@ -36,7 +36,7 @@ namespace Tuanli {
                 for(int s=-1;s<=1;s+=2)Star(cx+s*(153+13*bounce),85+17*s*Sin(13*t),.9f*v+.02f,"FFE267");
                 return;
             }
-            torso=new Pose{X=cx,Y=cy,Angle=tilt,Width=sx,Height=sy};
+            joined=new JoinedRig(new Pose{X=cx,Y=cy,Angle=tilt,Width=sx,Height=sy},true);
             var body=At(cx,cy,tilt,sx,sy);
             g.TranslateTransform(-322,-320);
             BobSuit(b);
@@ -142,14 +142,17 @@ namespace Tuanli {
         }
         static readonly string[] armTones={"B37628","E5A127","F4B731","FFCB3F","FFD956","FFE375"};
         void BobArm(int side,float x,float y,float lift,float swell,float angle,bool open){
-            var shoulder=torso.AtPoint(side*258,121);
-            var elbow=torso.AtPoint(side*(342+lift*44),315-lift*100);
+            var shoulder=joined.Shoulder(side);
+            var elbow=Bend(shoulder,new PointF(x,y),side,58+lift*7);
             float ex=elbow.X,ey=elbow.Y;
             for(int i=0;i<6;i++){
                 float d=i==0?0:-i;
                 Arc(armTones[i],27-i*3.8f,
                     shoulder.X,shoulder.Y+d,ex,ey+d,x+side*40,y+12+d,x,y+d);
             }
+            BobHand(side,x,y,swell,angle,open);
+        }
+        void BobHand(int side,float x,float y,float swell,float angle,bool open){
             var hand=At(x,y,angle,side*swell,swell);
             E(12,1,16,16,"14151B","111014",2);
             if(open){
@@ -183,6 +186,9 @@ namespace Tuanli {
         }
         void BobWalk(Brain b,float step,float gx,WalkingFrame frame){
             // Swing legs around the hip under the one-piece torso. Keep the baked floor shadow out.
+            float turn=b.Climb==0?frame.Steps.BodyTurn:0;
+            float foreshorten=1-.085f*Math.Abs(turn);
+            joined=new JoinedRig(new Pose{X=6.464f*turn,Y=-211+.404f*320,Width=.404f*foreshorten,Height=.404f},true);
             var body=At(0,-211,0,.404f,.404f);
             g.TranslateTransform(-322,0);
             for(int s=-1;s<=1;s+=2){
@@ -193,7 +199,7 @@ namespace Tuanli {
                     var foot=frame.Steps.Side(s);
                     var at=frame.Place(s,21+18*frame.Weight,0,18,7*b.Airborne);
                     float x=322+at.X/.404f,y=(211+at.Y)/.404f,angle=foot.Pitch*.62f-frame.Lean;
-                    BobTrouser(x,y,angle,322+s*74+16*frame.Steps.BodyTurn);
+                    BobTrouser(x,y,angle,322+joined.Hip(s).X/.404f);
                     leg=At(x,y,angle);
                     g.TranslateTransform(-hip,-822);
                     g.SetClip(new Rectangle(148,754,355,75),CombineMode.Intersect);
@@ -207,14 +213,11 @@ namespace Tuanli {
                 g.DrawImage(b.Picture,new Rectangle(0,0,688,827));
                 End(leg);
             }
-            float turn=b.Climb==0?frame.Steps.BodyTurn:0;
-            float foreshorten=1-.085f*Math.Abs(turn);
             g.TranslateTransform(322+turn*16,0);
             g.ScaleTransform(foreshorten,1);g.TranslateTransform(-322,0);
             BobSuit(b);
             BobEyes(b,gx*1.18f,b.Climb==0?0:-.75f,b.Rest*.35f,0);BobPin(b);
             End(body);
-            torso=new Pose{X=6.464f*turn,Y=-211+.404f*320,Width=.404f*foreshorten,Height=.404f,Angle=0};
             for(int s=-1;s<=1;s+=2){
                 float phase=step*s;
                 bool grip=s==b.Climb;

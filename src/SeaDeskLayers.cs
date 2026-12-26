@@ -35,11 +35,10 @@ namespace Tuanli {
             End(desk);
         }
 
-        void DeskKeyHand(Brain b,bool left,float reach){
-            float press=Curve(left?b.LeftTap:b.RightTap);
-            float rebound=b.DeskRebound(left);
-            int finger=(left?b.LeftKey:b.RightKey)%2;
-            float x=(left?428:672)+48*finger;
+        static int DeskFinger(Brain b,bool left){return (left?b.LeftKey:b.RightKey)%2;}
+        static float DeskKeyX(bool left,int finger){return (left?428:672)+48*finger;}
+        void DeskKeyLight(bool left,int finger,float press){
+            float x=DeskKeyX(left,finger);
             if(press>.01f){
                 // Light only the face of the key under the active finger.
                 using(var light=new SolidBrush(Color.FromArgb((int)(press*215),255,169,120))){
@@ -50,6 +49,12 @@ namespace Tuanli {
                     using(var led=new Pen(light,4))g.DrawLine(led,x+6,886,x+36,886);
                 }
             }
+        }
+        void DeskKeyHand(Brain b,bool left,float reach){
+            float press=Curve(left?b.LeftTap:b.RightTap);
+            float rebound=b.DeskRebound(left);
+            int finger=DeskFinger(b,left);
+            DeskKeyLight(left,finger,press);
             if(left){
                 // The cuff pivots around the folded sleeve. Let the near
                 // fingertips settle first, then give the wrist a small lift.
@@ -90,11 +95,15 @@ namespace Tuanli {
             "M 628 761 L 775 761 C 776 723 807 691 855 702 L 995 706 L 995 921 L 628 921 Z",
             "M 628 782 L 776 778 C 777 749 809 719 854 741 L 995 744 L 995 921 L 628 921 Z"
         };
+        static PointF DeskPalm(float reach){
+            float arc=reach*(1-reach);
+            return new PointF(707+208*reach+48*arc,844+23*reach-244*arc);
+        }
         void DrawReach(DeskFrame frame,float reach,float dx,float dy,float twist,float down){
             Point palm=DeskPalms[(int)frame];
-            float arc=reach*(1-reach);
-            dx+=.86f*(707+208*reach+48*arc-palm.X)+3*reach;
-            dy+=.88f*(844+23*reach-244*arc-palm.Y)+down;
+            PointF target=DeskPalm(reach);
+            dx+=.86f*(target.X-palm.X)+3*reach;
+            dy+=.88f*(target.Y-palm.Y)+down;
             // Rotate the whole painted sleeve about the palm so the upper
             // arm turns back toward its socket. Never scale or shear the art.
             float ax=palm.X-789,ay=palm.Y-682;

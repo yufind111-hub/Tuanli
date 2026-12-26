@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -33,14 +34,30 @@ namespace Tuanli {
                 throw new ArgumentException("请从列表选择离线模型。");
             if(!ValidVt(value.Vt))
                 throw new ArgumentException("请使用本机地址，例如 ws://127.0.0.1:12393/client-ws。");
-            if(String.IsNullOrWhiteSpace(value.Url)||value.Url.Length>1024||Regex.IsMatch(value.Url,@"[\s\p{Cc}\\]"))
-                throw new ArgumentException("请检查接口地址。");
-            try{ChatOptions.CompletionUrl(value.Url);}
-            catch(UriFormatException){throw new ArgumentException("请检查接口地址。");}
-            if(String.IsNullOrWhiteSpace(value.Model)||value.Model.Length>1024||Regex.IsMatch(value.Model,@"\p{Cc}"))
-                throw new ArgumentException("请填写有效的模型名称。");
-            if(value.Key==null||value.Key.Length>1024||Regex.IsMatch(value.Key,@"[^\x21-\x7e]"))
-                throw new ArgumentException("密钥中包含空格或无效字符，请检查后再试。");
+            ValidateEndpoint(value.Url,value.Model,value.Key,"");
+            if(value.Presets==null)throw new ArgumentException("接口预设无效。");
+            if(value.Presets.Count>MaxPresets)
+                throw new ArgumentException("接口预设最多 "+MaxPresets+" 条，请先删掉不用的。");
+            foreach(var preset in value.Presets){
+                if(preset==null||String.IsNullOrWhiteSpace(preset.Name)||preset.Name.Length>40||
+                    Regex.IsMatch(preset.Name,@"[\t\r\n\p{Cc}]"))
+                    throw new ArgumentException("请给每条预设填写不超过 40 字的名称。");
+                ValidateEndpoint(preset.Url,preset.Model,preset.Key,"「"+preset.Name+"」");
+            }
+        }
+
+        internal const int MaxPresets=16;
+
+        static void ValidateEndpoint(string url,string model,string key,string what){
+            if(String.IsNullOrWhiteSpace(url)||url.Length>1024||Regex.IsMatch(url,@"[\s\p{Cc}\\]"))
+                throw new ArgumentException("请检查"+what+"接口地址。");
+            try{ChatOptions.CompletionUrl(url);}
+            catch(UriFormatException){throw new ArgumentException("请检查"+what+"接口地址。");}
+            catch(ArgumentException){throw new ArgumentException("请检查"+what+"接口地址。");}
+            if(String.IsNullOrWhiteSpace(model)||model.Length>1024||Regex.IsMatch(model,@"\p{Cc}"))
+                throw new ArgumentException("请填写"+what+"有效的模型名称。");
+            if(key==null||key.Length>1024||Regex.IsMatch(key,@"[^\x21-\x7e]"))
+                throw new ArgumentException(what+"密钥中包含空格或无效字符，请检查后再试。");
         }
 
         internal ChatOptions Load(out bool damaged){
@@ -55,12 +72,26 @@ namespace Tuanli {
                 }
                 byte[] plain=ProtectedData.Unprotect(cipher,Purpose,DataProtectionScope.CurrentUser);
                 try{
-                    string[] fields=Utf8.GetString(plain).Split('\n');
+                    string[] lines=Utf8.GetString(plain).Split('\n');
+                    // 前 5~6 行是当前连接，之后每行以 p\t 开头，保存一条接口预设。
+                    // 旧存档没有预设行，读出来就是空列表。
+                    var head=new List<string>();
+                    var presets=new List<ApiPreset>();
+                    foreach(string line in lines){
+                        if(line.StartsWith("p\t",StringComparison.Ordinal)){
+                            string[] parts=line.Substring(2).Split('\t');
+                            if(parts.Length!=4)throw new InvalidDataException();
+                            presets.Add(new ApiPreset{Name=parts[0],Url=parts[1],Model=parts[2],Key=parts[3]});
+                            continue;
+                        }
+                        if(presets.Count!=0)throw new InvalidDataException();
+                        head.Add(line);
+                    }
                     ChatMode mode;
-                    if((fields.Length!=5&&fields.Length!=6)||!Enum.TryParse(fields[0],out mode)||fields[0]!=mode.ToString())
+                    if((head.Count!=5&&head.Count!=6)||!Enum.TryParse(head[0],out mode)||head[0]!=mode.ToString())
                         throw new InvalidDataException();
-                    var result=new ChatOptions{Mode=mode,Vt=fields[1],Url=fields[2],Model=fields[3],Key=fields[4]};
-                    if(fields.Length==6)result.LocalId=fields[5];
+                    var result=new ChatOptions{Mode=mode,Vt=head[1],Url=head[2],Model=head[3],Key=head[4],Presets=presets};
+                    if(head.Count==6)result.LocalId=head[5];
                     Validate(result);
                     return result;
                 }finally{Array.Clear(plain,0,plain.Length);}
@@ -77,8 +108,12 @@ namespace Tuanli {
 
         internal void Save(ChatOptions value){
             Validate(value);
-            // All fields exclude newlines. Encrypt before touching the filesystem.
-            byte[] plain=Utf8.GetBytes(String.Join("\n",value.Mode.ToString(),value.Vt,value.Url,value.Model,value.Key,value.LocalId));
+            // All fields exclude newlines and tabs. Encrypt before touching the filesystem.
+            var lines=new List<string>{
+                value.Mode.ToString(),value.Vt,value.Url,value.Model,value.Key,value.LocalId};
+            foreach(var preset in value.Presets)
+                lines.Add("p\t"+preset.Name+"\t"+preset.Url+"\t"+preset.Model+"\t"+preset.Key);
+            byte[] plain=Utf8.GetBytes(String.Join("\n",lines));
             byte[] cipher;
             try{cipher=ProtectedData.Protect(plain,Purpose,DataProtectionScope.CurrentUser);}
             finally{Array.Clear(plain,0,plain.Length);}

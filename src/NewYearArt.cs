@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 
@@ -172,12 +172,12 @@ namespace Tuanli {
             float t=(float)b.Time;
             if(spring)Lantern(386,13,.7f,t);
             else if(midnight)MidnightClock(378,302,.62f,t);
-            else PineTree(383,345,.62f,t);
+            else PineTree(46,345,.62f,t);
             if(!b.DisplayGift)return;
             float y=346+2*Sin(t*3.1);
             if(midnight)StarBox(46,y,.69f,t,-1);
             else if(spring)Envelope(49,y,.7f,t,-1);
-            else Parcel(46,y,.69f,t,-1);
+            else Parcel(b.ChristmasBoxX,y,.69f,t,-1);
         }
     }
 }

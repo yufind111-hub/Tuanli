@@ -21,7 +21,7 @@ namespace Tuanli {
         DateTime nextUpdate;
         void BeginWorld(){
             if(!config.Position.HasValue)config.Position=Location;
-            var local=DateTime.Now;
+            var local=FestivalDates.Clock();
             RefreshFestival(local,false);
             if(!brain.QuietTime&&!brain.ShowHat&&(!Book.Surprises||Book.Birthday!=local.Month*100+local.Day))brain.Say("你好，今天也一起加油");
             Gather();
@@ -79,7 +79,7 @@ namespace Tuanli {
             actor.Extras=Book.Surprises;
             actor.Context(now,Book.Pets[id].Level,Book.Pets[id].Joy,Book.Birthday==now.Month*100+now.Day);
         }
-        void UpdateActors(){UpdateActors(DateTime.Now);}
+        void UpdateActors(){UpdateActors(FestivalDates.Clock());}
         void UpdateActors(DateTime now){
             Describe(brain,Book.Selected,now);
             foreach(var guest in guests)Describe(guest.Actor,guest.Id,now);
@@ -104,6 +104,8 @@ namespace Tuanli {
                 var friend=new Guest(i,new Rectangle(pos,new Size(w,h)),TopMost,id=>BeginInvoke(new Action(()=>Command("friend",id))));
                 if(left)x-=w+5;else right+=w+5;
                 friend.Actor.QuietGuest=true;Describe(friend.Actor,i,DateTime.Now);
+                try{friend.Actor.SetActions(new MotionLibrary(config.AiFolder,Character.RoleId(Book,i)));}
+                catch(Exception){friend.Actor.SetActions(null);}
                 guests.Add(friend);friend.Show();friend.Step(.02,brain,false,Center);
             }
         }
@@ -129,10 +131,11 @@ namespace Tuanli {
             bool canRoam=Book.Roam&&pendingOpening==null&&!pauseRoam&&!blocked&&!fixedPose&&!resting&&(!ReadingBubble||route.InFlight||route.Attached);
             // Pointer movement and dragging a supporting window must not break a perch.
             if(click&&!route.Attached&&!route.InFlight&&!blocked)AtDesk(!Bounds.Contains(Cursor.Position));
-            bool usingMouse=(brain.SkinUsesRig||brain.Friend==Companion.Whale&&!brain.ImageBody)&&brain.SeaUsingPointer;
+            bool usingMouse=brain.UsesDeskPointer&&brain.SeaUsingPointer;
             if(blocked||brain.State!=Mood.Idle||(brain.WhaleTyping&&brain.SeaDeskBusy)||
                (usingMouse&&!route.Attached&&!route.InFlight))lastInput=now;
-            bool travel=canRoam&&brain.State==Mood.Idle&&(route.InFlight||now-lastInput>3);
+            bool motion=brain.Actions!=null&&brain.Actions.Holds(now);
+            bool travel=canRoam&&brain.State==Mood.Idle&&(route.InFlight||!motion&&now-lastInput>3);
             if(canRoam&&(travel||guests.Count>0))world.Update(now,Book.Ledges,true);
             if(travel)Location=route.Step(world,Size,Location,brain,dt,Obstacles(null));
             else if(walking)AtDesk(false);
@@ -167,7 +170,7 @@ namespace Tuanli {
             double seconds=worldCheck==0?0:Math.Min(4,now-worldCheck+1);
             worldCheck=now+1;
             Book.Elapse(DateTime.UtcNow,brain.Sleeping,false);
-            RefreshFestival(DateTime.Now,blocked);
+            RefreshFestival(FestivalDates.Clock(),blocked);
             if(now>=saveAt){FlushBook();saveAt=now+45;}
             if(Book.Reminder>0&&!brain.QuietTime){
                 remindElapsed+=seconds;
@@ -186,7 +189,7 @@ namespace Tuanli {
                 hub.FormClosed+=delegate{FlushBook();};
                 hub.Show();
             }else hub.WindowState=FormWindowState.Normal;
-            hub.Activate();
+            Native.Present(hub,true);
         }
         bool StudioAction(string command,int value){
             try{

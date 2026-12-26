@@ -135,7 +135,7 @@ namespace Tuanli {
         void Init(DesktopWorld world,Size size,Point origin,Brain b){
             active=true;width=size.Width;height=size.Height;
             b.TravelTurn=b.Steps.BodyTurn;
-            b.TravelPhase=0;
+            b.TravelPhase=0;b.MovieTime=0;
             area=world.Nearest(origin.X+.5*width,origin.Y+.5*height);
             x=Clamp(origin.X,area.Left,Right);
             y=Clamp(origin.Y,area.Top,Floor);
@@ -160,7 +160,7 @@ namespace Tuanli {
             // Start with the feet closest together in either direction.
             // Ease the limbs into their first step while the clock accelerates.
             entry=state==Mode.Floor?0:1;
-            if(state==Mode.Floor&&direction>0)b.TravelPhase=.5;
+            if(b.WalkMovie==null&&state==Mode.Floor&&direction>0)b.TravelPhase=.5;
             dropped=false;
         }
         internal Point Step(DesktopWorld world,Size size,Point origin,Brain b,double dt,Rectangle[] obstacles){
@@ -168,9 +168,9 @@ namespace Tuanli {
                 (state==Mode.Crossing&&(!world.Multi||!world.Includes(otherArea))))
                 Init(world,size,origin,b);
             if(state==Mode.Side||state==Mode.Ledge)Follow(world);
-            Gait gait=Gait.For(b.Nature);
+            Gait gait=b.WalkMovie==null?Gait.For(b.Nature):b.WalkMovie.Gait;
             // Preserve the existing jump ranges and rebound timing.
-            double flight=width*(b.Friend==Companion.Bee?.71:b.Friend==Companion.Whale?.40:
+            double flight=width*(b.Friend==Companion.Bee?.28:b.Friend==Companion.Whale?.40:
                 b.Friend==Companion.CustomA?.59:b.Friend==Companion.CustomB?.49:.54);
             double phase=b.TravelPhase??0;
             // Substep to keep narrow ledges reliable when the UI is busy.
@@ -184,10 +184,11 @@ namespace Tuanli {
                 // Advance only on the floor or an exposed ledge. A moving
                 // window, an obstacle, flight and climbing never drive phase.
                 int previousDirection=direction;
+                double previousPhase=phase;
                 switch(state){
                     case Mode.Crossing: Cross();break;
                     case Mode.Air: Fall(world,flight,h);break;
-                    case Mode.Floor: Walk(world,gait,ref phase,h);break;
+                    case Mode.Floor: Walk(world,gait,ref phase,h,b);break;
                     case Mode.Side: Ascend(world,h);break;
                     case Mode.Wall:
                         y=Math.Max(area.Top,y-height*h*1.48);
@@ -195,13 +196,14 @@ namespace Tuanli {
                             direction=-direction;BeginFall(-height*.82,1.24);
                         }
                         break;
-                    case Mode.Ledge: AlongTop(world,gait,ref phase,h);break;
+                    case Mode.Ledge: AlongTop(world,gait,ref phase,h,b);break;
                 }
                 if(state!=Mode.Crossing){
                     if(obstacles!=null&&state!=Mode.Side&&state!=Mode.Wall)Avoid(obstacles,h);
                     x=Clamp(x,area.Left,Right);y=Clamp(y,area.Top,Floor);
                 }
-                if(previousDirection!=direction)phase=WalkCycle.Wrap(WalkCycle.Stance-phase);
+                if(b.WalkMovie!=null&&previousPhase!=phase)b.MovieTime+=h;
+                if(b.WalkMovie==null&&previousDirection!=direction)phase=WalkCycle.Wrap(WalkCycle.Stance-phase);
                 bool sitting=(state==Mode.Floor||state==Mode.Ledge)&&clock<hold;
                 rest=Clamp(rest+(sitting?h/Brain.StopDuration:-5*h),0,1);
                 // Turn into a new heading without flipping the upper body on
@@ -257,12 +259,13 @@ namespace Tuanli {
             }
         }
 
-        void Walk(DesktopWorld world,Gait gait,ref double phase,double h){
+        void Walk(DesktopWorld world,Gait gait,ref double phase,double h,Brain b){
             sinceRest+=h;sinceJump+=h;
             if(clock<hold)return;
             if(roll<=0&&TrySide(world,false))return;
-            x+=direction*gait.Advance(width,ref phase,h);
-            if(x<=area.Left||x>=Right){
+            x+=direction*(b.WalkMovie==null?gait.Advance(width,ref phase,h):
+                b.WalkMovie.Advance(width,ref phase,h,b.MovieTime));
+            if((direction<0&&x<=area.Left)||(direction>0&&x>=Right)){
                 x=Clamp(x,area.Left,Right);direction=x<=area.Left?-1:1;
                 if(world.Multi&&StartCrossing(world))return;
                 if(area.Height>height*1.4){
@@ -272,7 +275,8 @@ namespace Tuanli {
             }
             if(sinceRest>=6.4){
                 hold=clock+2.5;sinceRest=-5.5;sinceJump=0;
-            }else if(sinceJump>=3.1&&roll<=0){
+            }else if(sinceJump>=3.1&&roll<=0&&(b.WalkMovie==null||!b.WalkMovie.Tracked)){
+                // Don't cut from a tracked video to an unrelated jumping sprite mid-step.
                 sinceJump=0;BeginFall(-height*2.43,1.1);
             }
         }
@@ -313,9 +317,10 @@ namespace Tuanli {
             x=Clamp(nextX,area.Left,Right);y=nextY;
             if(state==Mode.Ledge&&!CanLand(world,i))Detach();
         }
-        void AlongTop(DesktopWorld world,Gait gait,ref double phase,double h){
+        void AlongTop(DesktopWorld world,Gait gait,ref double phase,double h,Brain b){
             if(clock<hold)return;
-            x+=direction*gait.Advance(width,ref phase,h);
+            x+=direction*(b.WalkMovie==null?gait.Advance(width,ref phase,h):
+                b.WalkMovie.Advance(width,ref phase,h,b.MovieTime));
             if(clock>hold+5.5||x<=area.Left||x>=Right||
                 Center<=previousWindow.Left+width*.06||Center>=previousWindow.Right-width*.06){
                 ignore=support;ignoreFor=2.2;

@@ -7,7 +7,7 @@ namespace Tuanli {
     internal enum Surprise { None, Signature, Sprint, Break, Festival, Birthday, Night }
 
     internal sealed partial class Brain {
-        static readonly string[] traits={"黏人的打字员","爱跳舞的采蜜员","悠闲的潜水家","泡泡魔术师","香蕉收藏家","好奇的小画家"};
+        static readonly string[] traits={"黏人的打字员","暖心的早餐搭子","悠闲的潜水家","泡泡魔术师","香蕉收藏家","好奇的小画家"};
         static readonly string[] burstLines={"我的爪子快打结啦！","这段节奏真带劲！","今天是快艇速度！","键盘上冒泡啦！","香蕉动力，全速！","跟上你的节奏啦！"};
         static readonly string[] requests={"挠挠我的耳朵吧","陪我跳支舞吗？","陪我吹个泡泡吧","想玩一会儿球","有香蕉就开心啦","想和你击个掌"};
         // Cumulative probabilities for looking, grooming and stretching. Remaining weight is yawning.
@@ -142,7 +142,7 @@ namespace Tuanli {
             }
         }
         void Ambient(){
-            if(Stride!=0)return;
+            if(Stride!=0||Actions!=null&&Actions.Holds(Time))return;
             QuietSurprise();
             if(Time<nextTrick||Time-lastActivity<=4||Event!=Surprise.None)return;
             int id=(int)Nature;

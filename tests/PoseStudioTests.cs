@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -59,11 +59,13 @@ internal static class PoseStudioTests {
             var archive=Path.Combine(root,"demo.zip");
             ZipFile.CreateFromDirectory(folder,archive);
             int count=0;
-            using(var w=new PoseStudio(null,"auto",()=>count++)){
+            bool opened=false;
+            using(var w=new PoseStudio(null,"auto",()=>count++,null,()=>opened=true)){
                 Open(w);
                 Check(!w.Controls["apply"].Enabled&&!w.Controls["restore"].Enabled,"empty actions");
                 Capture(w,"pose-empty");
                 Click(w,"guide");Check(count==1,"guide action");
+                Click(w,"workshop");Check(opened,"side workshop");
                 Drop(w,Path.GetFullPath("bob.png"));
                 Check(w.Controls["apply"].Enabled&&w.Controls["idle"].Enabled&&w.Controls["auto"].Enabled,"single frame");
                 Check(!w.Controls["type"].Enabled&&!w.Controls["sit"].Enabled&&!w.Controls["lie"].Enabled,"absent frames");

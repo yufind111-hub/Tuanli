@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 namespace Tuanli
@@ -72,6 +72,7 @@ namespace Tuanli
         void Paw(int side,float x,float y,float lift,float swell,float angle,bool pads){
             if(bobPair!=null){if(!cheering)BobArm(side,x,y,lift,swell,angle,pads);return;}
             if(square){Glove(side,x,y,lift,swell,angle,pads);return;}
+            if(friend==Companion.Bee){SoyArm(side,x,y,swell,pads);return;}
             if(friend!=Companion.Cat){Flipper(side,x,y,lift,swell,angle,pads);return;}
             float shoulder=side<0?118:293;
             float a=shoulder-11*side,c=shoulder+8*side;
@@ -94,7 +95,7 @@ namespace Tuanli
         void Fish(float x,float y,float rot,float scale){
             if(scale<.05f)return;
             var a=At(x,y,rot,scale,scale);
-            if(friend==Companion.Bee){Honey();End(a);return;}
+            if(friend==Companion.Bee){SoyDrink();End(a);return;}
             Shape("M 12 -1 L 37 -17 L 34 0 L 37 16 Z","56B7AA",Ink,4);
             E(-4,0,26,16,"85DACA",Ink,4);
             Arc("D1F7DC",3,-21,6,-11,12,0,11,5,10);E(-17,-2,3,3,Ink);

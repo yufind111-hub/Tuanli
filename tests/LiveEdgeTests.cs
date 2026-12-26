@@ -1,6 +1,8 @@
 using System;
 using System.Diagnostics;
 using System.Drawing;
+using System.IO;
+using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -31,8 +33,12 @@ namespace Tuanli {
             }
             void ReadCommands(){
                 try{
+                    // Read the pipe as UTF-8 and let the reader drop a byte order
+                    // mark. The parent may prefix the line with one, and the console
+                    // code page would otherwise turn it into mojibake.
+                    var reader=new StreamReader(Console.OpenStandardInput(),new UTF8Encoding(false),true);
                     while(true){
-                        string command=Console.ReadLine();
+                        string command=reader.ReadLine();
                         if(command==null||command=="close"){BeginInvoke(new Action(Close));return;}
                         BeginInvoke(new Action(delegate{
                             if(command=="move")Location=new Point(Left+43,Top+31);

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
@@ -132,12 +132,28 @@ namespace Tuanli {
             Reveal();Active();DrawFrame();
             if(reopen)OpenChat();
         }
+        string walkRole;
+        void LoadWalkMovie(){
+            if(walkRole==role.Id)return;
+            walkRole=role.Id;brain.SetMovie(null);
+            try{brain.SetMovie(VideoWalk.Load(config.AiFolder,role.Id));}
+            catch(Exception){Notice("未能读取视频动作，已使用原来的步态。");}
+        }
+        bool EditWalkMovie(Form parent){
+            using(var dialog=new WalkStudio(config.AiFolder,role.Id,role.Data.Name,Book.Roam){TopMost=true,Icon=badge}){
+                if(dialog.ShowDialog(parent)!=DialogResult.OK)return false;
+                brain.SetMovie(dialog.TakeResult());
+                if(brain.WalkMovie!=null&&dialog.StartRoam&&!Book.Roam)Command("roam",0);
+                else{Active();DrawFrame();}
+                return true;
+            }
+        }
         void EditSkin(){
             if(editingSkin||ending)return;
             editingSkin=true;
             bool before=paused;paused=true;ApplySync();AtDesk(true);
             try{
-                using(var editor=new PoseStudio(loadedSkin,skins.Mode,OpenPoseGuide){TopMost=true,Icon=badge}){
+                using(var editor=new PoseStudio(loadedSkin,skins.Mode,OpenPoseGuide,EditWalkMovie,OpenWorkshop,EditActions){TopMost=true,Icon=badge}){
                     if(editor.ShowDialog()!=DialogResult.OK||ending)return;
                     if(editor.Restore){
                         bool reopen=Chatting;CloseChat();HideSkin();ChooseCharacter();
@@ -167,6 +183,22 @@ namespace Tuanli {
             }
             using(var output=new FileStream(file,FileMode.CreateNew,FileAccess.Write,FileShare.None))output.Write(bytes,0,bytes.Length);
             return file;
+        }
+        internal static string WriteWorkshop(string root){
+            string dir=Path.Combine(root,"Help");
+            Directory.CreateDirectory(dir);
+            string file=Path.Combine(dir,"团栗-侧身模板-6.4.0.html");
+            string html=new WalkWorkshop().Generate();
+            if(File.Exists(file)){
+                if(new FileInfo(file).Length<4000000&&File.ReadAllText(file)==html)return file;
+                file=Path.Combine(dir,"团栗-侧身模板-"+Guid.NewGuid().ToString("N")+".html");
+            }
+            using(var output=new FileStream(file,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+            using(var writer=new StreamWriter(output,new UTF8Encoding(false)))writer.Write(html);
+            return file;
+        }
+        void OpenWorkshop(){
+            Process.Start(new ProcessStartInfo(WriteWorkshop(config.AiFolder)){UseShellExecute=true});
         }
         void OpenPoseGuide(){
             Process.Start(new ProcessStartInfo(WritePoseGuide(config.AiFolder)){UseShellExecute=true});

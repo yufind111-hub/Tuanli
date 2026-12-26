@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Media;
@@ -20,7 +20,7 @@ namespace Tuanli {
         void OpenChat(){
             CancelWriting();
             CancelOpening();brain.EndActivity();
-            if(Chatting){chat.Activate();return;}
+            if(Chatting){Native.Present(chat,true);return;}
             Reveal();AtDesk(true);
             if(!brain.Party)brain.Wake();
             var image=CharacterAvatar();
@@ -42,7 +42,7 @@ namespace Tuanli {
             chat.FormClosed+=delegate{
                 conversation.Dispose();conversation=null;chat=null;image.Dispose();lastInput=brain.Time;
             };
-            chat.Show();chat.Activate();Active();
+            chat.Show();Native.Present(chat,true);Active();
         }
     }
 
@@ -71,6 +71,7 @@ namespace Tuanli {
         VtChannel vt;
         CancellationTokenSource turn;
         bool closed,reading;
+        internal bool Generating {get{return turn!=null&&!reading;}}
         internal bool BusyForDiary {get{return turn!=null;}}
         internal bool LocalModelLoaded {get{return model!=null&&model.Loaded;}}
         int lastBubble=-1;
@@ -103,12 +104,12 @@ namespace Tuanli {
         void OpenVoice(Form owner){
             if(closed||turn!=null)return;
             using(var panel=new VoiceSettings(voiceProfile,speech,LocalSpeech,
-                    (wav,token)=>Play(wav,volume(),token),damagedVoice,VoiceRole,Card.Name)){
+                    (wav,token)=>Play(wav,volume(),token),damagedVoice,VoiceRole,Card.Name,voice)){
                 panel.ShowDialog(owner);
                 if(closed)return;
                 if(speech!=panel.Saved)damagedVoice=false;
                 speech=panel.Saved;
-                options.Speak=speech.ReadFor(VoiceRole)&&(speech.Cloud||LocalSpeech);
+                options.Speak=speech.ReadFor(VoiceRole)&&(speech.CloudFor(VoiceRole)||LocalSpeech);
                 view.SetVoice(options.Speak);
                 Ready();
             }
@@ -119,9 +120,14 @@ namespace Tuanli {
             if(enable&&turn!=null){view.SetVoice(false);return;}
             if(enable){
                 try{
-                    if(speech.Provider==3)speech.Copy().SetRead(VoiceRole,true);
-                    else if(speech.Selected!=null)speech.Selected.Check(speech.Provider==1,true);
-                    else if(!LocalSpeech)throw new ArgumentException();
+                    int provider=speech.ProviderFor(VoiceRole);
+                    if(provider==3)speech.Copy().SetRead(VoiceRole,true);
+                    else if(provider==0){if(!LocalSpeech)throw new ArgumentException();}
+                    else{
+                        var route=speech.SelectedFor(VoiceRole);
+                        if(route==null)throw new ArgumentException();
+                        route.Check(provider==1,true);
+                    }
                 }catch(ArgumentException){view.SetVoice(false);OpenVoice();return;}
             }
             var next=speech.Copy();next.SetRead(VoiceRole,enable);
@@ -185,7 +191,7 @@ namespace Tuanli {
             archive.Record.Bind(effective,Card);
             model.RestoreContext(archive.Record);
             vt.RestoreContext(archive.Record,effective);
-            if(!speech.Cloud&&!LocalSpeech)options.Speak=false;
+            if(!speech.CloudFor(VoiceRole)&&!LocalSpeech)options.Speak=false;
             view.SetVoice(options.Speak);
             Ready();
         }
@@ -312,7 +318,7 @@ namespace Tuanli {
                 string styled=Card.Style(reply);
                 if(styled!=reply)clips.Clear();
                 reply=styled;
-                bool cloud=options.Speak&&speech.Cloud;
+                bool cloud=options.Speak&&speech.CloudFor(VoiceRole);
                 Affect tone=request!=Affect.Neutral?request:cue!=Cue.None?Persona.Face(Card,cue):Persona.ReplyFace(reply,emotion);
                 if(tone==Affect.Neutral)tone=Card.LivingFace(DateTime.Now);
                 if(cloud)clips.Clear(); // explicit TTS overrides VTuber audio
@@ -339,11 +345,11 @@ namespace Tuanli {
                             view.SetStatus(cloud?"云端合成中 · 可停止":"正在合成普通话…",true);
                             string line=clip.Text;
                             if(String.IsNullOrWhiteSpace(line))continue;
-                            if(speech.Provider==3)wav=await Volcano.Speak(speech.Volc,speech.Volc.Bound(VoiceRole),line,tone,token);
-                            else if(cloud)wav=await CloudSpeech.Synthesize(speech.Selected,speech.Provider==1,line,token);
+                            if(speech.ProviderFor(VoiceRole)==3)wav=await Volcano.Speak(speech.Volc,speech.Volc.Bound(VoiceRole),line,tone,token);
+                            else if(cloud)wav=await CloudSpeech.Synthesize(speech.SelectedFor(VoiceRole),speech.ProviderFor(VoiceRole)==1,line,token);
                             else{
                                 if(line.Length>500)line=line.Substring(0,500);
-                                wav=await voice.SynthesizeAsync(line,token);
+                                wav=await voice.SynthesizeAsync(line,token,speech.Offline.For(VoiceRole));
                             }
                         }
                         token.ThrowIfCancellationRequested();
@@ -357,7 +363,7 @@ namespace Tuanli {
                     if(reading){
                         brain.StopSpeaking();
                         if(brain.MessageId==lastBubble)brain.PageLips=false;
-                        view.SetStatus(!speech.Cloud?"朗读失败 · 已保留文字":CloudSpeech.Hint(ex),false);
+                        view.SetStatus(!speech.CloudFor(VoiceRole)?"朗读失败 · 已保留文字":CloudSpeech.Hint(ex),false);
                     }
                     else{
                         string reason=BobEngine.ConnectionHint(ex)??(

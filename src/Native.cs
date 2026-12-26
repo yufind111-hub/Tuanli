@@ -10,6 +10,15 @@ namespace Tuanli
     // Receive only the header of device notifications. No key data, text, hook or clipboard access.
     internal static class Native
     {
+        [DllImport("user32.dll")]
+        static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int cx,int cy,uint flags);
+        internal static void Present(Form window,bool focus){
+            if(window.IsDisposed||!window.Visible||!window.Enabled)return;
+            if(focus&&window.WindowState==FormWindowState.Minimized)window.WindowState=FormWindowState.Normal;
+            // Reorder once on explicit open. A pet restore must not take keyboard focus.
+            SetWindowPos(window.Handle,window.TopMost?new IntPtr(-1):IntPtr.Zero,0,0,0,0,0x0013);
+            if(focus)window.Activate();
+        }
         [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint ms);
         [DllImport("winmm.dll")] static extern uint timeEndPeriod(uint ms);
         // Use shorter waits only for active animation on Windows builds with process-scoped timers.

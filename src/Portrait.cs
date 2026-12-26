@@ -80,12 +80,11 @@ namespace Tuanli {
                 return new PointF(X+x*Width*cos-y*Height*sin,Y+x*Width*sin+y*Height*cos);
             }
         }
-        Pose torso;
         const float ShoulderX=109, ShoulderY=60;
-        void PortraitBody(Brain b,Pose pose,float gx,float gy,float tired,float v){
-            torso=pose;
+        void PortraitBody(Brain b,Pose pose,float gx,float gy,float tired,float v,bool walking=false){
+            joined=new JoinedRig(pose,false);
             var body=At(pose.X,pose.Y,pose.Angle,pose.Width,pose.Height);
-            for(int i=-1;i<=1;i+=2){
+            if(!walking)for(int i=-1;i<=1;i+=2){
                 var side=At(0,0,0,i,1);
                 Shape("M 93 42 C 112 36 124 45 126 66 L 101 72 L 93 67 Z",White,Rim,4);
                 End(side);
@@ -109,6 +108,7 @@ namespace Tuanli {
             Line(Rim,3,-6,79,6,79);
             End(clip);
             Shape(Outline,null,Rim,4);
+            if(walking){End(body);return;}
             if(festiveHat)HatAt(33,-112,8,.92f,(float)b.Time);
             else if(theme!=0){
                 var pin=At(85,-111,13,.84f,.84f);Accessory(theme,3*Sin(b.Time*3));End(pin);
@@ -117,10 +117,13 @@ namespace Tuanli {
             End(body);
         }
         void Glove(int side,float x,float y,float lift,float swell,float angle,bool raised){
-            PointF elbow=torso.AtPoint(side*ShoulderX,ShoulderY+9);
-            PointF bend=torso.AtPoint(side*(145+lift*6),114-lift*28);
+            PointF elbow=joined.Shoulder(side);
+            PointF bend=Bend(elbow,new PointF(x,y),side,(lift>0?43+lift*6:56));
             Arc(Rim,18,elbow.X,elbow.Y,bend.X,bend.Y,x+side*25,y+6,x,y);
             Arc(Lemon,11,elbow.X,elbow.Y,bend.X,bend.Y,x+side*25,y+6,x,y);
+            SpongeHand(side,x,y,swell,angle,raised);
+        }
+        void SpongeHand(int side,float x,float y,float swell,float angle,bool raised){
             var hand=At(x,y,angle,side*swell,swell);
             if(raised){
                 Shape("M -14 12 C -19 7 -31 -8 -26 -12 C -22 -17 -15 -11 -12 -6 L -16 -25 C -17 -34 -7 -35 -5 -26 L -2 -12 L 0 -30 C 1 -38 12 -36 11 -29 L 10 -10 L 16 -24 C 20 -32 29 -27 26 -18 L 21 4 C 18 26 -7 26 -14 12 Z",Lemon,Rim,3.6f);
@@ -136,7 +139,7 @@ namespace Tuanli {
             float turn=b.Climb==0?frame.Steps.BodyTurn:0;
             var pose=new Pose{X=10*turn,Y=-85,Width=.96f-.105f*Math.Abs(turn),Height=.96f,Angle=0};
             for(int i=-1;i<=1;i+=2){
-                var hip=pose.AtPoint(i*47,121);
+                var hip=new JoinedRig(pose,false).Hip(i);
                 float x=hip.X+step*i*14,y=100-Math.Max(0,i*step)*22;
                 float kneeX=hip.X+step*i*7+gx*Math.Max(0,i*step)*10;
                 var limb=frame.Steps.Side(i);

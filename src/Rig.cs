@@ -11,6 +11,18 @@ namespace Tuanli {
     internal sealed partial class Rig : IDisposable {
         public float[] Points {get;set;}
         public int Motion {get;set;}
+        // 0 is the original human layout, including files saved before 6.1.
+        public int Structure {get;set;}
+        internal static Rig Unified(){
+            return new Rig{Structure=1,Strength=75,Points=new float[]{
+                .5f,.44f, .16f,.48f,.09f,.64f,.16f,.75f, .84f,.48f,.91f,.64f,.84f,.75f,
+                .39f,.79f,.38f,.88f,.36f,.96f, .61f,.79f,.62f,.88f,.64f,.96f}};
+        }
+        internal static Rig Quadruped(){
+            return new Rig{Structure=2,Strength=75,Points=new float[]{
+                .69f,.43f, .77f,.60f,.73f,.75f,.78f,.92f, .64f,.60f,.60f,.77f,.65f,.95f,
+                .36f,.59f,.42f,.75f,.35f,.92f, .23f,.59f,.29f,.77f,.22f,.95f}};
+        }
         public int Strength {get;set;}
         internal static readonly string[] Names={"自动互动","呼吸","挥手","行走","打字","开心","跳舞","指向","鞠躬","键鼠"};
         internal static int PreviewAction(double seconds){return 1+(int)(Math.Max(0,seconds)/3)%(Names.Length-1);}
@@ -31,7 +43,7 @@ namespace Tuanli {
             if(String.IsNullOrEmpty(data)||data.Length>2048)return null;
             try{
                 var r=new JavaScriptSerializer{RecursionLimit=5}.Deserialize<Rig>(data);
-                if(r==null||r.Points==null||r.Points.Length!=26||r.Motion<0||r.Motion>=Names.Length||r.Strength<1||r.Strength>100)return null;
+                if(r==null||r.Points==null||r.Points.Length!=26||r.Structure<0||r.Structure>2||r.Motion<0||r.Motion>=Names.Length||r.Strength<1||r.Strength>100)return null;
                 foreach(float f in r.Points)if(!(f>=0&&f<=1))return null;
                 return r;
             }catch(Exception){return null;}
@@ -77,7 +89,7 @@ namespace Tuanli {
             grid=new PointF[cols*rows];weights=new float[grid.Length,10];
             var p=new PointF[13];for(int i=0;i<13;i++)p[i]=Node(i);
             var hip=new PointF((p[7].X+p[10].X)/2,(p[7].Y+p[10].Y)/2);
-            var head=new PointF(p[0].X,0);
+            var head=Structure==2?new PointF(p[0].X+(width-2*pad)*.13f,p[0].Y-(height-2*pad)*.24f):new PointF(p[0].X,0);
             float radius=Math.Max(2,(height-2*pad)*.075f);
             for(int n=0;n<grid.Length;n++){
                 float x=n%cols*Step,y=n/cols*Step,total=0;
@@ -87,7 +99,11 @@ namespace Tuanli {
                     float w=1/(1+d/(radius*radius));
                     if(j>=2&&y<p[0].Y)w*=Math.Max(0,1-(p[0].Y-y)/radius);
                     if(j==1&&y>p[0].Y)w*=Math.Max(0,1-(y-p[0].Y)/radius);
-                    if(j>=2&&j<6&&y>hip.Y)w*=Math.Max(0,1-(y-hip.Y)/radius);
+                    if(Structure==1&&j>=2){
+                        if(j<6)w*=Math.Min(1,Math.Max(0,(Math.Abs(x-p[0].X)-(width-2*pad)*.19f)/radius));
+                        else w*=Math.Min(1,Math.Max(0,(y-hip.Y+radius)/radius));
+                    }
+                    if(Structure!=2&&j>=2&&j<6&&y>hip.Y)w*=Math.Max(0,1-(y-hip.Y)/radius);
                     weights[n,j]=w*w;total+=w*w;
                 }
                 // An outer lock of hair or hem is far from every joint.

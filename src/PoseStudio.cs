@@ -59,7 +59,7 @@ namespace Tuanli {
         protected override CreateParams CreateParams {
             get{var p=base.CreateParams;p.ClassStyle|=0x20000;return p;}
         }
-        internal PoseStudio(PosePack current,string initialPose,Action guide){
+        internal PoseStudio(PosePack current,string initialPose,Action guide,Func<Form,bool> walk=null,Action workshop=null,Func<Form,bool> actions=null){
             Text="团栗 · 形象与动作";
             FormBorderStyle=FormBorderStyle.None;
             StartPosition=FormStartPosition.Manual;
@@ -71,6 +71,10 @@ namespace Tuanli {
             original=pack=current;
             this.guide=guide;
             example=FindExample();
+            if(workshop!=null)Add("workshop","侧身模板",265,17,116,36,()=>{
+                if(TopMost){returnToFront=true;TopMost=false;}
+                try{workshop();}catch(Exception e){PinAgain();Fail("无法打开侧身模板。"+e.Message);}
+            });
             Add("rig","骨骼工坊",395,17,125,36,EditRig);
             Add("file","导入 PNG / ZIP",406,141,210,42,PickFile);
             Add("folder","选择文件夹",627,141,189,42,PickFolder);
@@ -85,6 +89,14 @@ namespace Tuanli {
             Add("dark","切换预览底色",40,456,83,32,()=>{dark=!dark;Invalidate(true);});
             if(example!=null)Add("sample","试用示例",534,17,101,36,()=>Import(example));
             Add("guide","AI 提示词",643,17,119,36,OpenGuide).Enabled=guide!=null;
+            if(actions!=null)Add("actions","动作中心",198,536,155,41,()=>{
+                if(SelectedPath!=null){Fail("请先应用新形象，再设置该角色的动作。");return;}
+                if(!loading&&actions(this))DialogResult=DialogResult.Cancel;
+            });
+            if(walk!=null)Add("movie","视频漫游",393,536,155,41,()=>{
+                if(SelectedPath!=null){Fail("请先应用刚导入的形象，再为当前角色设置视频漫游。");return;}
+                if(!loading&&walk(this))DialogResult=DialogResult.Cancel;
+            });
             Add("restore","恢复原形象",24,538,135,38,()=>Finish(true));
             CancelButton=Add("cancel","取消",561,536,108,41,()=>DialogResult=DialogResult.Cancel);
             Add("apply","应用形象",679,536,137,41,()=>Finish(false));
@@ -193,7 +205,7 @@ namespace Tuanli {
             bool ready=pack!=null&&!loading;
             Controls["rig"].Enabled=ready&&!SelectedHalf;
             tips.SetToolTip(Controls["rig"],Quick?"查看全部动作，调整骨骼和幅度":"选择全身后，用待机图绑定人形骨骼");
-            foreach(string k in new[]{"file","folder","sample"})if(Controls[k]!=null)Controls[k].Enabled=!loading;
+            foreach(string k in new[]{"file","folder","sample","movie","actions"})if(Controls[k]!=null)Controls[k].Enabled=!loading;
             foreach(string k in new[]{"full","half","apply"})Controls[k].Enabled=ready;
             Controls["half"].Enabled=ready&&pack.Layers==null;
             Controls["restore"].Enabled=original!=null&&!loading;
@@ -250,9 +262,10 @@ namespace Tuanli {
                 body.AppendLine("键盘    "+(layers.Board.IsEmpty?"未配置":"已识别")+"    鼠标    "+(layers.Mouse.IsEmpty?"未配置":"已识别"));
                 body.AppendLine().AppendLine(Detail()).AppendLine();
                 foreach(string s in Warnings)body.AppendLine("•  "+s);
+                if(layers.Turnable)body.AppendLine("已识别大肥鱼侧身行走模板");
                 body.AppendLine("分件顺序（从后到前）");
                 int index=1;
-                foreach(var piece in layers.Parts)body.AppendLine((index++)+"    "+RigLayers.Bones[piece.bone]+(piece.hideAtDesk?"    键鼠姿势隐藏":""));
+                foreach(var piece in layers.Parts)body.AppendLine((index++)+"    "+RigLayers.Bones[piece.bone]+(layers.Turnable?"   "+RigLayers.Views[piece.view]:"")+(piece.hideAtDesk?"    键鼠姿势隐藏":""));
                 if(pack.Count>1)body.AppendLine().AppendLine("另有 "+(pack.Count-1)+" 张独立姿势图。");
             }else if(pack!=null){
                 body.AppendLine(pack.Name+"    ·    "+(SelectedHalf?"半身":"全身")+"    ·    "+pack.Count+" 张素材").AppendLine();
@@ -492,7 +505,7 @@ namespace Tuanli {
             }
             bool strong=id=="apply"||id=="file";
             bool chosen=id=="half"&&SelectedHalf||id=="full"&&!SelectedHalf;
-            bool soft=id=="rig"||id=="guide"||id=="folder"||chosen&&pack!=null;
+            bool soft=id=="workshop"||id=="movie"||id=="actions"||id=="rig"||id=="guide"||id=="folder"||chosen&&pack!=null;
             var fill=!b.Enabled?C(0xF0EAE4):strong?hot?C(0x105649):teal:
                 soft?hot?C(0xC2E6DA):mint:hot?sand:id=="sample"?C(0xFFEABF):paper;
             var color=!b.Enabled?C(0x94877F):strong?white:soft?teal:id=="sample"?C(0x734714):ink;
@@ -576,7 +589,9 @@ namespace Tuanli {
             string hint=pack==null?"导入后可预览":Quick?"更多见骨骼工坊":pack.Layers!=null?"下方为独立姿势图":poseCount==7?"已解锁全部姿势":"灰色选项缺少图片";
             Caption(g,hint,686,212,13,muted,false,false,130);
             Box(g,24,522,W-48,1,.5f,line);
-            Caption(g,"保留原伙伴和成长记录",174,557,13.5f,muted);
+            if(Controls["actions"]==null)Caption(g,"保留原伙伴和成长记录",174,557,13.5f,muted);
         }
     }
 }
+
+

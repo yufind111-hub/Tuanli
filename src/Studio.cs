@@ -335,7 +335,7 @@ namespace Tuanli {
         }
         void Options(){
             TextAt("偏好设置",28,113,22,ink,true);
-            TextAt("团栗  6.0.0",730,113,14,subtle);
+            TextAt("团栗  6.5.6",730,113,14,subtle);
             Box(27,148,397,431,18,tile,rule);
             Box(442,148,398,431,18,tile,rule);
             Toggle(55,185,"深色模式",book.Dark,"dark");
@@ -362,7 +362,7 @@ namespace Tuanli {
             TextAt("成长、装扮、形象与部分偏好",620,281,13,subtle);
             Button(470,303,161,36,"立即备份",()=>send("backup",0),true);
             Button(646,303,161,36,"恢复备份",()=>send("restore",0));
-            Button(470,355,187,32,"形象与动作   ·   PNG / ZIP",()=>send("poses",0),true);
+            Button(470,355,187,32,"形象与动作   ·   视频",()=>send("poses",0),true);
             if(cfg.HasBundledPets)Button(674,355,133,32,"恢复内置形象",()=>send("originals",0));
             Button(470,396,161,36,book.Count>3?"替换"+book.Name(3):"导入伙伴一",()=>send("import",3));
             Button(646,396,161,36,book.Count>4?"替换"+book.Name(4):"导入伙伴二",()=>send("import",4));

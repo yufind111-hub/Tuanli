@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 
@@ -119,13 +119,14 @@ namespace Tuanli {
             int id=rig==null||rig.Motion==0?action:rig.Motion;
             bool seated=rig!=null&&key=="idle"&&layers!=null&&layers.Seated&&
                         !layers.Board.IsEmpty&&(id==4||id==9);
-            float ground=seated?Math.Max(.65f,Math.Max(layers.Board.Bottom,layers.Mouse.Bottom)/(float)layers.Canvas.Height):1;
+            float ground=seated?Math.Max(.65f,Math.Max(layers.Board.Bottom,layers.Mouse.Bottom)/(float)layers.Canvas.Height):layers!=null&&key=="idle"?layers.GroundY/(float)layers.Canvas.Height:1;
             float z=Math.Min(area.Width/image.Width,area.Height*scaleY/(image.Height*ground));
             if(rig!=null&&key=="idle")z*=layers==null?.87f:.96f;
             float w=image.Width*z,h=image.Height*z;
             // A layered rig bends its knees to lower the hips on contact.
             // Its shoes and ground shadow stay in the same coordinate frame.
             bool planted=rig!=null&&layers!=null&&key=="idle"&&id==3&&action==3&&input!=null&&input.Climb==0;
+            bool turning=rig!=null&&rig.Structure!=2&&layers!=null&&layers.Turnable&&key=="idle"&&id==3&&(input==null||input.Climb==0);
             float x=area.Left+(area.Width-w)/2,y=area.Bottom-h*ground-(planted?0:lift);
             var state=g.Save();
             try{
@@ -135,7 +136,7 @@ namespace Tuanli {
                     g.FillEllipse(pen,area.Left+(area.Width-sw)/2,area.Bottom-area.Height*.018f,sw,area.Height*.036f);
                 g.InterpolationMode=InterpolationMode.HighQualityBicubic;
                 g.PixelOffsetMode=PixelOffsetMode.Half;
-                if(input!=null&&action==3&&input.Climb==0){
+                if(!turning&&input!=null&&action==3&&input.Climb==0){
                     var step=input.Steps;
                     float center=area.Left+area.Width*.5f;
                     g.TranslateTransform(center,area.Bottom);
@@ -143,8 +144,8 @@ namespace Tuanli {
                     g.ScaleTransform(1-.055f*Math.Abs(step.BodyTurn),1);
                     g.TranslateTransform(-center,-area.Bottom);
                 }
-                if(reverse&&!(rig!=null&&key=="idle"&&(id==4||id==9))){g.TranslateTransform(area.Left*2+area.Width,0);g.ScaleTransform(-1,1);}
-                if(rig!=null&&key=="idle")rig.Draw(g,image,new RectangleF(x,y,w,h),time,id,layers,rig.Motion==0||rig.Motion==9||rig.Motion==3?input:null,planted?(peak*input.Steps.Weight-lift)/h:0,planted?h:0);
+                if(reverse&&!turning&&!(rig!=null&&key=="idle"&&(id==4||id==9))){g.TranslateTransform(area.Left*2+area.Width,0);g.ScaleTransform(-1,1);}
+                if(rig!=null&&key=="idle")rig.Draw(g,image,new RectangleF(x,y,w,h),time,id,layers,rig.Motion==0||rig.Motion==9||rig.Motion==3?input:null,planted?((turning?0:peak*input.Steps.Weight)-lift)/h:0,planted?h:0);
                 else g.DrawImage(image,new RectangleF(x,y,w,h),new RectangleF(0,0,image.Width,image.Height),GraphicsUnit.Pixel);
             }finally{g.Restore(state);}
             return new RectangleF(x,y,w,h*ground);

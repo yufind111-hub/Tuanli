@@ -5,9 +5,10 @@ using Tuanli;
 class Test {
   static void Check(bool ok,string message) { if(!ok) throw new Exception(message); }
   static void CheckLayout(PetPanel p,int friends){
-    Check(p.Controls.Count==29+friends,"Wrong number of buttons");
-    Check(p.Controls[p.Controls.Count-1].AccessibleName=="形象与动作","Missing pose studio");
-    Check(p.Controls[p.Controls.Count-2].AccessibleName.Contains("聊聊"),"Missing chat action");
+    Check(p.Controls.Count==30+friends,"Wrong number of buttons");
+    Check(p.Controls[p.Controls.Count-3].AccessibleName=="形象与动作","Missing pose studio");
+    Check(p.Controls[p.Controls.Count-1].AccessibleName.Contains("聊聊"),"Missing chat action");
+    Check(p.Controls[p.Controls.Count-2].AccessibleName=="动作中心","Missing motion library");
     foreach(Control c in p.Controls){
       Check(p.ClientRectangle.Contains(c.Bounds),"Outside panel "+c.AccessibleName);
       foreach(Control other in p.Controls)

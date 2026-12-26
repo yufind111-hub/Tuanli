@@ -1,0 +1,158 @@
+﻿{
+  "name": "橘星",
+  "body": "full",
+  "canvas": [
+    768,
+    1080
+  ],
+  "layers": [
+    {
+      "bone": "leftThigh",
+      "file": "parts.png",
+      "x": 827,
+      "y": 503,
+      "w": 177,
+      "h": 193,
+      "left": 245,
+      "top": 697,
+      "width": 142,
+      "height": 155,
+      "hideAtDesk": true
+    },
+    {
+      "bone": "rightThigh",
+      "file": "parts.png",
+      "x": 1204,
+      "y": 503,
+      "w": 177,
+      "h": 193,
+      "left": 381,
+      "top": 697,
+      "width": 142,
+      "height": 155,
+      "hideAtDesk": true
+    },
+    {
+      "bone": "leftShin",
+      "file": "parts.png",
+      "x": 788,
+      "y": 700,
+      "w": 213,
+      "h": 320,
+      "left": 219,
+      "top": 789,
+      "width": 182,
+      "height": 274,
+      "hideAtDesk": true
+    },
+    {
+      "bone": "rightShin",
+      "file": "parts.png",
+      "x": 1197,
+      "y": 700,
+      "w": 213,
+      "h": 320,
+      "left": 367,
+      "top": 789,
+      "width": 182,
+      "height": 274,
+      "hideAtDesk": true
+    },
+    {
+      "bone": "body",
+      "file": "parts.png",
+      "x": 140,
+      "y": 568,
+      "w": 450,
+      "h": 424,
+      "left": 205,
+      "top": 453,
+      "width": 358,
+      "height": 337
+    },
+    {
+      "bone": "leftUpperArm",
+      "file": "parts.png",
+      "x": 826,
+      "y": 4,
+      "w": 187,
+      "h": 227,
+      "left": 130,
+      "top": 508,
+      "width": 165,
+      "height": 200
+    },
+    {
+      "bone": "rightUpperArm",
+      "file": "parts.png",
+      "x": 1192,
+      "y": 4,
+      "w": 187,
+      "h": 227,
+      "left": 473,
+      "top": 508,
+      "width": 165,
+      "height": 200
+    },
+    {
+      "bone": "keyboard",
+      "file": "props.png",
+      "x": 0,
+      "y": 247,
+      "w": 1112,
+      "h": 580,
+      "left": 85,
+      "top": 722,
+      "width": 506,
+      "height": 231
+    },
+    {
+      "bone": "mouse",
+      "file": "props.png",
+      "x": 1114,
+      "y": 296,
+      "w": 422,
+      "h": 518,
+      "left": 601,
+      "top": 746,
+      "width": 139,
+      "height": 171
+    },
+    {
+      "bone": "leftForearm",
+      "file": "parts.png",
+      "x": 816,
+      "y": 232,
+      "w": 184,
+      "h": 268,
+      "left": 123,
+      "top": 631,
+      "width": 162,
+      "height": 236
+    },
+    {
+      "bone": "rightForearm",
+      "file": "parts.png",
+      "x": 1190,
+      "y": 232,
+      "w": 184,
+      "h": 268,
+      "left": 483,
+      "top": 631,
+      "width": 162,
+      "height": 236
+    },
+    {
+      "bone": "head",
+      "file": "parts.png",
+      "x": 26,
+      "y": 8,
+      "w": 670,
+      "h": 552,
+      "left": 71,
+      "top": 3,
+      "width": 626,
+      "height": 516
+    }
+  ]
+}

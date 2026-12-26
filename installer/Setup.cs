@@ -16,14 +16,14 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("团栗安装程序")]
 [assembly: AssemblyProduct("团栗")]
-[assembly: AssemblyVersion("6.0.0.0")]
-[assembly: AssemblyFileVersion("6.0.0.0")]
+[assembly: AssemblyVersion("6.5.6.0")]
+[assembly: AssemblyFileVersion("6.5.6.0")]
 
 namespace TuanliInstaller
 {
     internal static class Setup
     {
-        internal const string Version = "6.0.0";
+        internal const string Version = "6.5.6";
         const string Registration = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Tuanli";
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         const string Owner = "Tuanli.DesktopPet.1";
@@ -74,7 +74,7 @@ namespace TuanliInstaller
             } catch (Exception e) {
                 if (!silent && !verify)
                     MessageBox.Show(e.Message, "团栗", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                else Console.Error.WriteLine(e.Message);
+                else Console.Error.WriteLine(e.GetType().Name + " (0x" + e.HResult.ToString("X8") + ") " + e.Message);
                 return 1;
             }
         }
@@ -232,14 +232,35 @@ namespace TuanliInstaller
                 write(temp);
                 if (File.Exists(path)) {
                     string backup = temp + ".bak";
-                    File.Replace(temp, path, backup);
-                    rollback.Push(delegate { File.Replace(backup, path, null); });
+                    // Back up by copying first. A failed Windows ReplaceFile with a
+                    // backup argument can leave the original name unbound.
+                    File.Copy(path, backup, false);
+                    try {
+                        File.Replace(temp, path, null);
+                    } catch {
+                        if (!File.Exists(path)) File.Copy(backup, path, false);
+                        if (File.Exists(path) && SameBytes(path,backup)) Clean(backup);
+                        throw;
+                    }
+                    rollback.Push(delegate {
+                        if (File.Exists(path)) File.Replace(backup, path, null);
+                        else File.Move(backup, path);
+                    });
                     obsolete.Add(backup);
                 } else {
                     File.Move(temp, path);
                     rollback.Push(delegate { File.Delete(path); });
                 }
+            } catch (UnauthorizedAccessException ex) {
+                throw new IOException("无法更新文件 " + path + Environment.NewLine + ex.Message, ex);
             } finally { Clean(temp); }
+        }
+
+        static bool SameBytes(string a, string b) {
+            using (var sha=SHA256.Create())
+            using (var first=File.OpenRead(a))
+            using (var second=File.OpenRead(b))
+                return Convert.ToBase64String(sha.ComputeHash(first))==Convert.ToBase64String(sha.ComputeHash(second));
         }
 
         public static void Clean(string path)
@@ -455,3 +476,4 @@ namespace TuanliInstaller
         }
     }
 }
+

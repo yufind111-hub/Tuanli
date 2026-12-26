@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Windows.Forms;
 using System.Threading;
@@ -28,9 +28,12 @@ namespace Tuanli {
             "沉稳男声   ·   alex","低沉男声   ·   benjamin","磁性男声   ·   charles","欢快男声   ·   david"};
         bool loading,dirty;
         CancellationTokenSource playing;
+        // 面板里所有读写都针对「当前角色」：切换角色后再打开，看到和改到的都是它自己的绑定。
+        int Provider {get{return draft.ProviderFor(role);}}
 
         internal VoiceSettings(VoiceProfile store,VoiceConfig current,bool localAvailable,
-                               Func<byte[],CancellationToken,Task> play,bool damaged=false,string role="bob",string roleName="鲍勃"){
+                               Func<byte[],CancellationToken,Task> play,bool damaged=false,string role="bob",string roleName="鲍勃",BobVoice engine=null){
+            offlineEngine=engine;
             this.role=role;this.roleName=roleName;
             this.store=store;this.localAvailable=localAvailable;this.play=play;
             draft=current.Copy();Saved=current;
@@ -45,7 +48,7 @@ namespace Tuanli {
             LabelAt(this,"语音服务",24,65,88,28);
             source.Name="source";source.AccessibleName="语音服务";
             source.DropDownStyle=ComboBoxStyle.DropDownList;
-            source.Items.AddRange(new[]{"跟随原设置  ·  本机语音包或 VTuber","硅基流动  ·  中文 CosyVoice","自定义  ·  兼容 OpenAI 语音接口","火山引擎  ·  豆包声音复刻 1.0 / 2.0"});
+            source.Items.AddRange(new[]{"本地离线  ·  普通话 / VTuber","硅基流动  ·  中文 CosyVoice","自定义  ·  兼容 OpenAI 语音接口","火山引擎  ·  豆包声音复刻 1.0 / 2.0"});
             source.SetBounds(116,63,367,30);Controls.Add(source);
             fields.SetBounds(0,106,504,300);Controls.Add(fields);
             Field("接口地址",url,"url",4,366,1024);
@@ -70,7 +73,7 @@ namespace Tuanli {
                 catch(Exception){ShowStatus("无法打开浏览器，请前往硅基流动控制台获取密钥。",true);}
             };
             Field("试听文本",sample,"sample",220,366,150);
-            sample.Text="你好呀，我是海盐鲸。今天也一起加油吧！";
+            sample.Text="你好呀，我是大肥鱼。今天也一起加油吧！";
             LabelAt(fields,"试听会调用当前服务，可能产生费用。",113,256,378,29).ForeColor=Soft;
             local=LabelAt(this,"",24,130,458,228);local.ForeColor=Soft;
             privacy=LabelAt(this,"",24,404,460,60);privacy.ForeColor=Soft;
@@ -80,8 +83,8 @@ namespace Tuanli {
             AcceptButton=done;done.Click+=delegate{if(Commit())DialogResult=DialogResult.OK;};
             preview.Click+=delegate{Listen();};
             delay.Tick+=delegate{Commit();};
-            BuildVolc();
-            source.SelectedIndex=draft.Provider;
+            BuildOffline();BuildVolc();
+            source.SelectedIndex=Provider;
             read.Checked=draft.ReadFor(role);
             Populate();
             source.SelectedIndexChanged+=delegate{
@@ -89,16 +92,16 @@ namespace Tuanli {
                 CancelPreview();
                 // Do not let an unfinished URL in a hidden form prevent
                 // switching providers. Leave its last valid draft on disk.
-                if(draft.Provider==2){
+                if(Provider==2){
                     try{draft.Custom.Check(false,false);}
                     catch(ArgumentException){draft.Custom=Saved.Custom.Copy();}
                 }
-                if(draft.Provider==3){
+                if(Provider==3){
                     try{draft.Volc.Validate();}
                     catch(ArgumentException){draft.Volc=Saved.Volc.Copy();}
                 }
-                draft.Provider=source.SelectedIndex;
-                loading=true;read.Checked=draft.Provider==3&&draft.ReadFor(role);loading=false;
+                draft.Role(role).Provider=source.SelectedIndex;
+                loading=true;read.Checked=Provider==3&&draft.ReadFor(role);loading=false;
                 Populate();Changed();
             };
             url.TextChanged+=delegate{
@@ -144,21 +147,27 @@ namespace Tuanli {
         }
         void Populate(){
             loading=true;
-            bool volc=draft.Provider==3;
+            bool volc=Provider==3;
             preview.Enabled=true;
+            offlinePanel.Visible=false;
             volcPanel.Visible=volc;privacy.Visible=!volc;
             read.Text=volc?"本角色自动朗读":"自动朗读新回复";
             if(volc){
                 fields.Visible=local.Visible=false;preview.Visible=true;
                 LoadVolc();loading=false;return;
             }
-            bool cloud=draft.Provider!=0,preset=draft.Provider==1;
-            var route=draft.Selected;
+            bool cloud=Provider!=0,preset=Provider==1;
+            var route=draft.SelectedFor(role);
             fields.Visible=preview.Visible=cloud;local.Visible=!cloud;
             local.Text=(localAvailable?"本机语音或 VTuber 服务已选用。":"当前还没有本机语音包。可以在上方选择云端服务。")+
                 "\n\n使用本机合成需要另行安装语音包。选择 VTuber 对话时优先播放服务端返回的音频。\n\n仅想文字聊天时，关闭右上角的自动朗读即可。";
             privacy.Text=cloud?"开启后，所有角色的新回复都会发给所选语音服务。\n试听只发送试听文本。声音由 AI 合成，不使用麦克风。":
                 "此模式不会调用单独的云端朗读接口。";
+            if(!cloud&&offlineEngine!=null&&offlineEngine.Available){
+                local.Visible=false;offlinePanel.Visible=preview.Visible=true;
+                privacy.Text="174 种音色，按基频分成 6 档 · 试听在本机完成，无需联网。使用 VTuber 时优先播放服务端返回的音频。";
+                FillOffline(false);
+            }
             if(cloud){
                 url.ReadOnly=model.ReadOnly=preset;
                 url.Text=route.Url;model.Text=route.Model;key.Text=route.Key;
@@ -177,26 +186,29 @@ namespace Tuanli {
             if(loading)return;
             CancelPreview();
             clear.Enabled=key.TextLength>0;
-            if(draft.Provider==3){
+            if(Provider==3){
                 try{draft.SetRead(role,read.Checked);}
                 catch(ArgumentException ex){
                     loading=true;read.Checked=false;loading=false;
                     ShowStatus(ex.Message,true);return;
                 }
-            }else draft.ReadReplies=read.Checked;
-            var route=draft.Selected;
+            }else draft.SetRead(role,read.Checked);
+            var route=draft.ProviderFor(role)==1?draft.Silicon:draft.ProviderFor(role)==2?draft.Custom:null;
             if(route!=null){
                 route.Url=url.Text.Trim();route.Key=key.Text.Trim();route.Model=model.Text.Trim();
-                route.Speaker=draft.Provider==1?SpeechService.Cosy+":"+codes[Math.Max(0,speaker.SelectedIndex)]:customSpeaker.Text.Trim();
                 route.Speed=(int)Math.Round(rate.Value*100M);
+                // 账号与地址共用一份，音色 ID 按角色记：切角色时声线跟着换。
+                draft.Role(role).Speaker=Provider==1?SpeechService.Cosy+":"+codes[Math.Max(0,speaker.SelectedIndex)]:customSpeaker.Text.Trim();
             }
+            // 每一个角色各存各的；全局默认只是「没单独设置过的角色」的初始值。
+            draft.Provider=draft.Role(role).Provider;
             dirty=true;delay.Stop();delay.Start();ShowStatus("正在等待输入完成…",false);
         }
         bool Commit(){
             delay.Stop();
             if(!dirty)return true;
             try{
-                if(draft.Provider==0&&draft.ReadReplies&&!localAvailable)
+                if(Provider==0&&draft.ReadFor(role)&&!localAvailable)
                     throw new ArgumentException("本机语音包不可用，请选择云端语音或关闭朗读。");
                 store.Save(draft);Saved=draft.Copy();dirty=false;
                 ShowStatus("设置已加密保存。"+(Saved.ReadFor(role)?"将自动朗读新回复。":"当前未开启自动朗读。"),false);
@@ -208,21 +220,23 @@ namespace Tuanli {
         async void Listen(){
             if(playing!=null){CancelPreview();ShowStatus("试听已停止。",false);return;}
             if(!Commit())return;
-            bool volc=draft.Provider==3;
-            if(!volc&&draft.Selected==null)return;
-            string words=(volc?volcSample:sample).Text.Trim();
+            bool volc=Provider==3;
+            bool offline=Provider==0;
+            if(offline&&(offlineEngine==null||!offlineEngine.Available))return;
+            string words=(offline?audition:volc?volcSample:sample).Text.Trim();
             if(String.IsNullOrWhiteSpace(words)){ShowStatus("请输入试听文本。",true);return;}
             var job=playing=new CancellationTokenSource();
             try{
-                preview.Text="停止试听";ShowStatus("正在请求语音服务…",false);
-                var bytes=volc?await VolcSpeech.Live.Speak(draft.Volc,SelectedReplica,words,Affect.Neutral,job.Token):
-                    await CloudSpeech.Synthesize(draft.Selected,draft.Provider==1,words,job.Token);
+                preview.Text="停止试听";ShowStatus(offline?"本机合成中…":"正在请求语音服务…",false);
+                var bytes=offline?await offlineEngine.SynthesizeAsync(words,job.Token,draft.Offline.For(role)):
+                    volc?await VolcSpeech.Live.Speak(draft.Volc,SelectedReplica,words,Affect.Neutral,job.Token):
+                    await CloudSpeech.Synthesize(draft.SelectedFor(role),Provider==1,words,job.Token);
                 job.Token.ThrowIfCancellationRequested();
                 ShowStatus("正在播放试听音频…",false);
                 await play(bytes,job.Token);
                 if(playing==job)ShowStatus("试听完成。"+(read.Checked?"已开启自动朗读。":"可勾选右上角自动朗读。"),false);
             }catch(Exception ex){
-                if(playing==job&&!job.IsCancellationRequested)ShowStatus(ex is ArgumentException?ex.Message:CloudSpeech.Hint(ex),true);
+                if(playing==job&&!job.IsCancellationRequested)ShowStatus(ex is ArgumentException?ex.Message:offline?"本地试听失败，请检查语音包和目录写入权限。":CloudSpeech.Hint(ex),true);
             }finally{
                 if(playing==job){playing=null;preview.Text="试听";}
                 job.Dispose();

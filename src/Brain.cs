@@ -150,6 +150,7 @@ namespace Tuanli
             droopAtEntry = Drowsiness;
             afterMeal = mood == Mood.Happy && previous == Mood.Feed;
             if (mood != Mood.Idle || surprise == Surprise.Signature) surprise=Surprise.None;
+            GestureSerial++;
             State = mood;
             MoodFace(mood,length);
             duration = length;
@@ -214,15 +215,29 @@ namespace Tuanli
             if (State == Mood.Idle&&!Party&&!WaitingForWords) Ambient();
         }
 
+        // A click completes one caress without accumulating pointer travel.
+        internal void PatHead(double localX)
+        {
+            if (Sleeping) { Wake(); return; }
+            if (Holding) return;
+            caressTarget=Limit((localX-211)/77,-1,1);
+            StrokeInput(0,true);
+        }
+
         public void Stroke(double distance)
         {
-            if (State == Mood.Drag || State == Mood.Feed || Playing || State==Mood.Five || State==Mood.Tail || !(distance > 0)) return;
+            if (distance>0) StrokeInput(distance,false);
+        }
+
+        void StrokeInput(double distance,bool clicked)
+        {
+            if (State == Mood.Drag || State == Mood.Feed || Playing || State==Mood.Five || State==Mood.Tail) return;
             if ((Sleeping && Time < napGuard) || (State == Mood.Wake && phase < .3)) return;
             lastActivity = Time;
             if (Time - lastStroke > .32) distanceStroked = 0;
             lastStroke = Time;
             distanceStroked += distance;
-            if (distanceStroked < 36) return;
+            if (!clicked && distanceStroked < 36) return;
             distanceStroked = 0;
             if (State != Mood.Pet || phase > 1.35)
                 Enter(Mood.Pet, 1.6);
@@ -327,6 +342,7 @@ namespace Tuanli
         {
             if (!AcceptInput(false)) return;
             effort=Math.Min(8,effort+1);
+            LastDeskInput=Time;DeskSerial++;
             Working(true);
             bool busy;HandReach(out busy);
             if (!busy && rightNext)
@@ -348,6 +364,7 @@ namespace Tuanli
         public void Mouse(bool click)
         {
             if (!AcceptInput(!click)) return;
+            LastDeskInput=Time;if(click)DeskSerial++;
             Working(false);
             bool handled=false;SeaMouseInput(ref handled,click);if(handled)return;
             if (Time >= mouseLeave)
@@ -359,6 +376,6 @@ namespace Tuanli
             if (click) mouseHit = Time + .09 * (1 - MouseReach);
         }
 
-        public void Dispose() { sounds.Dispose(); }
+        public void Dispose() { SetActions(null);sounds.Dispose(); }
     }
 }

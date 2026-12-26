@@ -100,6 +100,38 @@ namespace Tuanli {
         }
         static InvalidDataException Error(string message){return new InvalidDataException(message);}
 
+        internal static PosePack BuiltInWalk(){
+            using(var stream=typeof(PosePack).Assembly.GetManifestResourceStream("bao-walk.zip")){
+                if(stream==null)return null;
+                var pack=new PosePack(null,"豆包");
+                try{pack.ReadArchive(stream,new Sources());return pack;}
+                catch{pack.Dispose();throw;}
+            }
+        }
+        void ReadArchive(Stream input,Sources files){
+            if(input.Length>MaxBytes)throw Error("动作 ZIP 不能超过 96 MB。");
+            using(var archive=new ZipArchive(input,ZipArchiveMode.Read)){
+                if(archive.Entries.Count>MaxEntries)throw Error("动作 ZIP 最多包含 96 个条目。");
+                string prefix=null;
+                foreach(ZipArchiveEntry item in archive.Entries){
+                    string file=item.FullName.Replace('\\','/');
+                    if(file.StartsWith("__MACOSX/",StringComparison.OrdinalIgnoreCase))continue;
+                    string[] parts=file.Split('/');
+                    for(int i=0;i<parts.Length;i++){
+                        if(i==parts.Length-1 && parts[i].Length==0)continue;
+                        if(!SimpleName(parts[i]))throw Error("动作 ZIP 包含无效的文件路径。");
+                    }
+                    string leaf=parts[parts.Length-1];
+                    if(!Material(leaf)||leaf.StartsWith("._",StringComparison.Ordinal))continue;
+                    string root=parts.Length==1?"":parts[0];
+                    if(parts.Length>2 || (prefix!=null&&!Compare.Equals(root,prefix)))
+                        throw Error("请把 pack.json 和所有 PNG 放在同一层目录，再压缩。");
+                    prefix=root;
+                    files.Add(leaf,item.Length,item.Open);
+                }
+                Build(files);
+            }
+        }
         internal static PosePack Load(string path){
             if(string.IsNullOrWhiteSpace(path))throw Error("请选择角色 PNG、动作 ZIP 或素材文件夹。");
             path=Path.GetFullPath(path);
@@ -126,28 +158,7 @@ namespace Tuanli {
                     pack.Build(files);
                 }else if(Compare.Equals(ext,".zip")){
                     using(var input=File.OpenRead(path)){
-                        if(input.Length>MaxBytes)throw Error("动作 ZIP 不能超过 96 MB。");
-                        using(var archive=new ZipArchive(input,ZipArchiveMode.Read)){
-                            if(archive.Entries.Count>MaxEntries)throw Error("动作 ZIP 最多包含 96 个条目。");
-                            string prefix=null;
-                            foreach(ZipArchiveEntry item in archive.Entries){
-                                string file=item.FullName.Replace('\\','/');
-                                if(file.StartsWith("__MACOSX/",StringComparison.OrdinalIgnoreCase))continue;
-                                string[] parts=file.Split('/');
-                                for(int i=0;i<parts.Length;i++){
-                                    if(i==parts.Length-1 && parts[i].Length==0)continue;
-                                    if(!SimpleName(parts[i]))throw Error("动作 ZIP 包含无效的文件路径。");
-                                }
-                                string leaf=parts[parts.Length-1];
-                                if(!Material(leaf)||leaf.StartsWith("._",StringComparison.Ordinal))continue;
-                                string root=parts.Length==1?"":parts[0];
-                                if(parts.Length>2 || (prefix!=null&&!Compare.Equals(root,prefix)))
-                                    throw Error("请把 pack.json 和所有 PNG 放在同一层目录，再压缩。");
-                                prefix=root;
-                                files.Add(leaf,item.Length,item.Open);
-                            }
-                            pack.Build(files);
-                        }
+                        pack.ReadArchive(input,files);
                     }
                 }else throw Error("请使用 PNG、ZIP 或包含 idle.png 的文件夹。");
                 return pack;
@@ -305,7 +316,15 @@ namespace Tuanli {
                         croppedPixels+=(long)window.Width*window.Height;
                         if(croppedPixels>MaxPixels*6)throw Error("图集重复取图过多，请缩小帧尺寸。");
                         if(piece.Layer!=null){
-                            Measure(png,window,piece.Key); // validation only, keep the authored pivot
+                            var bounds=Measure(png,window,piece.Key,Layers.Turnable);
+                            // Spare the live compositor from rotating full transparent canvases.
+                            // Shift the destination by the same integer amount to preserve registration.
+                            if(Layers.Turnable&&piece.Layer.bone<14&&window.Size==piece.Layer.dest.Size){
+                                bounds.Inflate(2,2);bounds.Intersect(window);
+                                piece.Layer.dest=new Rectangle(piece.Layer.dest.Left+bounds.Left-window.Left,
+                                    piece.Layer.dest.Top+bounds.Top-window.Top,bounds.Width,bounds.Height);
+                                window=bounds;
+                            }
                             piece.Layer.texture=Copy(png,window);
                             continue;
                         }
@@ -341,7 +360,7 @@ namespace Tuanli {
             }
             return 0;
         }
-        Rectangle Measure(Bitmap src,Rectangle tile,string key){
+        Rectangle Measure(Bitmap src,Rectangle tile,string key,bool includeFaint=false){
             int w=tile.Width,h=tile.Height,total=0;
             bool strongEdge=false;
             var xs=new int[w];var ys=new int[h];var line=new byte[w*4];
@@ -350,7 +369,7 @@ namespace Tuanli {
                 for(int y=0;y<h;y++){
                     Marshal.Copy(IntPtr.Add(bits.Scan0,y*bits.Stride),line,0,line.Length);
                     for(int x=0;x<w;x++){
-                        if(line[x*4+3]<12)continue;
+                        if(line[x*4+3]<(includeFaint?1:12))continue;
                         if((x==0||x==w-1||y==0||y==h-1)&&line[x*4+3]>=40)strongEdge=true;
                         xs[x]++;ys[y]++;total++;
                     }
@@ -358,6 +377,12 @@ namespace Tuanli {
             }finally{src.UnlockBits(bits);}
             if(total==0)throw Error("动作「"+key+"」完全透明，请检查图集坐标。");
             if(total==w*h){opaque.Add(key);return tile;}
+            if(includeFaint){
+                int x0=Array.FindIndex(xs,n=>n>0),x1=Array.FindLastIndex(xs,n=>n>0);
+                int y0=Array.FindIndex(ys,n=>n>0),y1=Array.FindLastIndex(ys,n=>n>0);
+                if(strongEdge)clipped.Add(key);
+                return new Rectangle(tile.X+x0,tile.Y+y0,x1-x0+1,y1-y0+1);
+            }
             int left=Edge(xs,total,false),right=Edge(xs,total,true);
             int top=Edge(ys,total,false),bottom=Edge(ys,total,true);
             if(strongEdge&&(left==0||top==0||right==w-1||bottom==h-1))clipped.Add(key);
@@ -427,3 +452,5 @@ namespace Tuanli {
         }
     }
 }
+
+

@@ -21,6 +21,9 @@ namespace Tuanli
             seaParts.Clear();
             if(tide!=null){tide.Dispose();tide=null;}
             if(deskRig!=null){deskRig.Dispose();deskRig=null;}
+            if(baoWalk!=null){baoWalk.Dispose();baoWalk=null;}
+            if(baoKeys!=null){baoKeys.Dispose();baoKeys=null;}
+            ReleaseBobParts();
             paths.Clear(); colors.Clear();
         }
         static Color ColorOf(string hex){

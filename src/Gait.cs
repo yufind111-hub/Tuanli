@@ -10,7 +10,7 @@ namespace Tuanli {
         internal static Gait For(Temper type){
             switch(type){
                 case Temper.Cat:return new Gait(100,.63);
-                case Temper.Bee:return new Gait(97,.61);
+                case Temper.Bee:return new Gait(64,.88);
                 case Temper.Whale:return new Gait(88,.88);
                 case Temper.Sponge:return new Gait(94,.80);
                 case Temper.Bob:return new Gait(56,.74);
@@ -54,6 +54,8 @@ namespace Tuanli {
         }
         internal float Elevation(float peak){return peak*(Bob-.14f*Compression);}
         internal readonly Footfall Left,Right;
+        // Order: far front, near front, far hind, near hind. Diagonal pairs share contact.
+        internal Footfall Paw(int index){return index==0||index==3?Left:Right;}
         internal Footfall Side(int side){return side<0?Left:Right;}
         internal static double Wrap(double t){return t-Math.Floor(t);}
         static float Sin(double v){return (float)Math.Sin(v);}

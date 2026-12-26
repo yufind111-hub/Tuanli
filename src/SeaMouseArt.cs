@@ -6,10 +6,10 @@ namespace Tuanli {
     internal partial class CatArt {
         // The same illustrated device is visible through all finger gaps.
         // Its wheel and contact lights share a local origin with the grip.
-        void WhaleMouseDevice(Brain b,float dx,float dy){
+        void WhaleMouseDevice(Brain b,float dx,float dy,bool pearl=false){
             var mouse=At(dx,dy);
             E(931,940,60,14,"21324067");
-            DeskSprite(DeskFrame.Mouse);
+            if(pearl)BaoMouse();else DeskSprite(DeskFrame.Mouse);
             for(int k=0;k<2;k++){
                 bool right=k==1;
                 float side=right?-1:1;

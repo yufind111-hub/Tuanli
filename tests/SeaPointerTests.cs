@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -7,6 +7,12 @@ using Tuanli;
 
 namespace Tuanli {
     internal partial class CatArt {
+        internal PointF TestBaoContact(int side){
+            if(baoStride==null||!baoStride.UseHandBacks||!baoStride.Desk)
+                throw new Exception("Built-in Doubao did not select the live hand rig");
+            var palm=baoStride.HandBacks[side].Map.At(new PointF(0,15));
+            return new PointF(18+.60f*palm.X,29.4f+.60f*palm.Y);
+        }
         // Render just this layer so the similarly coloured peach mouse cannot
         // shift the measured palm centre. Uses the shipping artwork and path.
         internal void TestPointerLayer(Graphics canvas,Brain b){
@@ -23,8 +29,8 @@ namespace Tuanli {
 // never touches the OS cursor. Pass "preview" for 14 seconds of PNG frames.
 internal static class SeaPointerTests {
     const int Fps=24, Count=14*Fps, W=880, H=748;
-    static Brain Create(){
-        return new Brain(new Random(31)){Friend=Companion.Whale,Sound=false,Theme=0,SleepAfter=0};
+    static Brain Create(Companion kind=Companion.Whale){
+        return new Brain(new Random(31)){Friend=kind,Sound=false,Theme=0,SleepAfter=0};
     }
     static void Check(bool pass,string what,int frame){
         if(!pass)throw new Exception("Sea pointer "+what+" at frame "+frame);
@@ -62,8 +68,8 @@ internal static class SeaPointerTests {
                 b.SeaPress(false)==0&&b.SeaPress(true)==0&&b.PointerX==0&&b.PointerY==0,"reset",-1);
         }
     }
-    static void CheckReversal(){
-        using(var b=Create()){
+    static void CheckReversal(Companion kind=Companion.Whale){
+        using(var b=Create(kind)){
             b.WhalePointer(0,0,false,false);b.Tick(.03);
             b.WhalePointer(.45f,.2f,true,false);b.Mouse(true);
             b.Tick(.44);
@@ -184,12 +190,12 @@ internal static class SeaPointerTests {
             float ny=.65f*seek-1.40f*push+1.14f*pull-.94f*slide;
             bool l=i>=60&&i<96,r=i>=112&&i<152;
             bool click=l&&!left||r&&!right;
-            b.WhalePointer(nx,ny,l,r);
+            b.WhalePointer(nx,ny,l,r); // one position and both switches per frame
             if(click||nx!=x||ny!=y)b.Mouse(click);
             left=l;right=r;x=nx;y=ny;
         }
     }
-    static void Step(Brain b,ref Pointer mouse,int i){
+    static void SampleDesk(Brain b,ref Pointer mouse,int i){
         // Start with both hands already resting on the keys, no active tap.
         if(i==0){b.SeaDeskRest=true;b.Key();b.Tick(.36);}
         b.Tick(1.0/Fps);
@@ -197,6 +203,9 @@ internal static class SeaPointerTests {
         if(i>=13&&i<=37&&(i-13)%4==0)b.Key();
         if(i==71||i==77||i==83||i==122||i==128||i==136)b.Key();
         if(i>=179&&i<=239&&(i-179)%5==0)b.Key();
+    }
+    static void Step(Brain b,ref Pointer mouse,int i){
+        SampleDesk(b,ref mouse,i);
         if(i>=62&&i<96||i>=114&&i<152){
             bool right=i>=114;
             Check(b.WhaleTyping&&b.SeaUsingPointer&&b.SeaReach>.99,"desk reach",i);
@@ -233,12 +242,83 @@ internal static class SeaPointerTests {
         }
         return count;
     }
+    static void CheckDoubao(){
+        using(var whale=Create())
+        using(var bao=Create(Companion.Bee))
+        using(var art=new CatArt())
+        using(var plate=new Bitmap(440,374))
+        using(var image=new Bitmap(440,374))
+        using(var bg=Graphics.FromImage(plate))
+        using(var g=Graphics.FromImage(image)){
+            Check(bao.DoubaoDesk&&bao.UsesDeskPointer,"human desk enabled",0);
+            var first=new Pointer();var second=new Pointer();
+            for(int i=0;i<=188;i++){
+                Step(whale,ref first,i);
+                SampleDesk(bao,ref second,i);
+                Check(bao.SeaReach==whale.SeaReach&&bao.SeaPress(true)==whale.SeaPress(true)&&
+                    bao.SeaPress(false)==whale.SeaPress(false)&&bao.DeskMouseX==whale.DeskMouseX&&
+                    bao.DeskMouseY==whale.DeskMouseY&&bao.LeftTap==whale.LeftTap&&bao.RightTap==whale.RightTap,
+                    "human keyboard and pointer timing",i);
+                if(i!=8&&i!=44&&i!=73&&i!=127&&i!=160&&i!=172)continue;
+                bg.Clear(Color.Transparent);g.Clear(Color.Transparent);
+                art.Frame(bg,440,374,whale,0,0);art.Frame(g,440,374,bao,0,0);
+                foreach(Rectangle area in new[]{new Rectangle(174,261,24,9),new Rectangle(109,298,150,21),
+                    new Rectangle(291,296,21,8)}){
+                    // The hand rig uses its own keycaps. Compare the same
+                    // physical landmarks and silhouette, independent of finish.
+                    int overlap=0,reference=0;
+                    for(int y=area.Top;y<area.Bottom;y++)for(int x=area.Left;x<area.Right;x++){
+                        if(plate.GetPixel(x,y).A>180){
+                            reference++;
+                            if(image.GetPixel(x,y).A>180)overlap++;
+                        }
+                    }
+                    Check(reference>0&&overlap>=reference*.96,"shared desk geometry "+area,i);
+                    if(area.Top==261){
+                        Color space=image.GetPixel(185,266);
+                        Check(space.R>225&&space.R-space.B>33,"space bar faces user",i);
+                    }
+                    if(area.Top==298){
+                        Check(image.GetPixel(87,305).A<100&&image.GetPixel(280,305).A<100&&
+                            image.GetPixel(99,305).A>200&&image.GetPixel(268,305).A>200,"board edge registration",i);
+                    }
+                }
+                var palm=art.TestBaoContact(1);
+                var other=art.TestBaoContact(0);
+                Check(Math.Abs(other.X-166)<4&&Math.Abs(other.Y-278)<5,"free hand on keyboard",i);
+                if(bao.SeaReach==1){
+                    Check(Math.Abs(palm.X-(308+5.38*bao.DeskMouseX))<2&&
+                        Math.Abs(palm.Y-(279+2.88*bao.DeskMouseY))<5,"human contact above mouse wheel",i);
+                }else if(bao.SeaReach==0)
+                    Check(Math.Abs(palm.X-254)<4&&Math.Abs(palm.Y-278)<5,"return to keyboard",i);
+                var mint=image.GetPixel(106,302);
+                Check(mint.G-mint.R>45&&mint.G>170,"new teal keycaps",i);
+                Color hand=image.GetPixel((int)palm.X,(int)palm.Y);
+                Check(hand.R>220&&hand.R-hand.B>10&&hand.A>230,"missing human hand",i);
+            }
+            // Walk and sit on the same CatArt, without reloading a skin.
+            foreach(int dir in new[]{-1,1}){
+                bao.Stride=dir;bao.TravelTurn=dir;bao.TravelPhase=.25;
+                g.Clear(Color.Transparent);art.Frame(g,440,374,bao,0,0);
+                Check(image.GetPixel(106,302).A<50,"desk hidden during built-in walk",189);
+                bao.Stride=0;bao.TravelTurn=0;bao.Tick(.35);
+                g.Clear(Color.Transparent);art.Frame(g,440,374,bao,0,0);
+                Color key=image.GetPixel(106,302);
+                Check(key.G-key.R>45&&key.G>170&&art.TestBaoContact(1).X<260,"new desk after built-in walk",190);
+            }
+            bao.StopSeaPointer();
+            Check(bao.SeaReach==0&&!bao.SeaUsingPointer,"human input disabled",190);
+            bao.Friend=Companion.Cat;
+            Check(!bao.UsesDeskPointer,"cat unaffected",191);
+        }
+        Console.WriteLine("Doubao OK standard human desk, grip, switch orientation, fixed keyboard, independent typing and return");
+    }
     static int Main(string[] args){
         try{Replay(args);return 0;}
         catch(Exception problem){Console.Error.WriteLine(problem.Message);return 1;}
     }
     static void Replay(string[] args){
-        CheckReset();CheckReversal();CheckPalmMotion();
+        CheckReset();CheckReversal();CheckReversal(Companion.Bee);CheckDoubao();CheckPalmMotion();
         CheckLayers(24);CheckLayers(30);CheckLayers(60);
         bool preview=args.Length==1&&args[0]=="preview";
         const string folder="build/mouse-video";

@@ -1,0 +1,24 @@
+# Keep the repository contents independent of each developer's line ending
+# settings. Every build input is read as text, so the checkout line ending
+# must never change what the compiler sees, and binaries are never touched.
+* text=auto
+
+*.cs       text
+*.ps1      text
+*.cjs      text
+*.html     text
+*.md       text
+*.txt      text
+*.json     text
+*.log      text
+*.manifest text
+*.tpl      text
+
+*.mp4      binary
+*.png      binary
+*.jpg      binary
+*.ico      binary
+*.zip      binary
+*.dat      binary
+*.dll      binary
+

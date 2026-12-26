@@ -26,14 +26,66 @@ namespace Tuanli {
         internal readonly BoneTransform[] Bone=new BoneTransform[16];
         readonly PointF[] p=new PointF[13];
         readonly float[] angles=new float[14],last=new float[14],start=new float[14];
+        WhaleWalk walker;
+        internal WhaleWalk Turn {get;private set;}
         internal bool Desk {get;private set;}
+        internal bool UseHandBacks {get;private set;}
+        internal readonly DeskHandPose[] HandBacks=new DeskHandPose[2];
+        readonly float[] fingerPress=new float[2];
+        // Optional projected lengths for layered desk poses. Keep the bind rig untouched.
+        internal Registration[] DeskBones {get;private set;}
+        Registration[] projected;
+        readonly float[] shorten=new float[2],lastShorten=new float[2],fromShorten=new float[2];
+        float palm,lastPalm,fromPalm;
+        static PointF Along(PointF a,PointF b,float t){
+            return new PointF(a.X+(b.X-a.X)*t,a.Y+(b.Y-a.Y)*t);
+        }
+        readonly Registration[] sleeves=new Registration[2];
+        // Stretch only the fabric over the wrist. Joint locations still
+        // describe the actual wrist for tap tracking and the editor overlay.
+        internal Registration DeskTexture(int bone){
+            return UseHandBacks&&(bone==3||bone==5)?sleeves[(bone-3)/2]:DeskBones[bone];
+        }
+        void ProjectArms(float reach,float deskWeight){
+            if(projected==null)projected=new Registration[Bone.Length];
+            for(int i=0;i<Bone.Length;i++){
+                var m=Bone[i];
+                projected[i]=new Registration{A=m.C,B=m.S,C=-m.S,D=m.C,X=m.X,Y=m.Y};
+            }
+            for(int j=0;j<2;j++){
+                int i=1+3*j,n=2+2*j;
+                var shoulder=Bone[n].Apply(p[i]);
+                var elbow=Along(shoulder,Bone[n].Apply(p[i+1]),1-shorten[j]);
+                var wrist=Along(shoulder,Bone[n+1].Apply(p[i+2]),1-shorten[j]);
+                // Keep the elbow near the ribs as the forearm points toward the
+                // camera. The solved wrist remains fixed to the key or mouse.
+                if(deskWeight>0){
+                    float side=j==0?-1:1,arm=Len(p[i],p[i+1]);
+                    float r=j==0?0:reach;
+                    var relaxed=new PointF(shoulder.X+side*arm*.32f,shoulder.Y+arm*.76f);
+                    elbow=Along(elbow,relaxed,deskWeight*(1-Smooth(r)));
+                }
+                projected[n]=Registration.Segment(p[i],p[i+1],shoulder,elbow);
+                projected[n+1]=Registration.Segment(p[i+1],p[i+2],elbow,wrist);
+                if(UseHandBacks){
+                    var cuff=Along(elbow,wrist,1+Math.Min(.1f,Len(p[i+1],p[i+2])*.028f/Math.Max(1,Len(elbow,wrist))));
+                    sleeves[j]=Registration.Segment(p[i+1],p[i+2],elbow,cuff);
+                }
+                var hand=projected[10+j];
+                hand.C*=1-palm;hand.D*=1-palm;
+                var anchor=hand.At(p[i+2]);
+                hand.X+=wrist.X-anchor.X;hand.Y+=wrist.Y-anchor.Y;
+                projected[10+j]=hand;
+            }
+            DeskBones=projected;
+        }
         int before=-1;
         double changed,previousTime;
         float oldX,oldY,fromX,fromY;
         static float Wave(double t){return (float)Math.Sin(t);}
         static float Unit(double v){return (float)Math.Max(0,Math.Min(1,v));}
         static float Smooth(double v){float x=Unit(v);return x*x*(3-2*x);}
-        static float Turn(double a){return (float)Math.Atan2(Math.Sin(a),Math.Cos(a));}
+        static float WrapAngle(double a){return (float)Math.Atan2(Math.Sin(a),Math.Cos(a));}
         static float Len(PointF a,PointF b){float x=a.X-b.X,y=a.Y-b.Y;return (float)Math.Sqrt(x*x+y*y);}
         // The elbow opens away from the torso. Project unreachable wrist goals
         // onto the reachable arc, never scale a bone or flip across the shoulder.
@@ -48,8 +100,8 @@ namespace Tuanli {
             double bend=Math.Acos(Math.Max(-1,Math.Min(1,(d*d+a*a-b*b)/(2*d*a))));
             double absUpper=aim-side*bend;
             double absLower=aim+side*Math.Acos(Math.Max(-1,Math.Min(1,(d*d+b*b-a*a)/(2*d*b))));
-            upper=Turn(absUpper-startUpper);
-            fore=Turn(absLower-startLower-upper);
+            upper=WrapAngle(absUpper-startUpper);
+            fore=WrapAngle(absLower-startLower-upper);
         }
         static float DemoTap(double t,int side){
             double u=(t+(side<0?0:.19))%.38;
@@ -60,18 +112,44 @@ namespace Tuanli {
             float r=j==0?0:reach;
             float tap=input==null?DemoTap(t,side):(float)(j==0?input.LeftTap:input.RightTap);
             tap*=1-r;
+            if(UseHandBacks){
+                int key=input==null?(int)((t+(j==0?0:.19))/.38):(j==0?input.LeftKey:input.RightKey);
+                float click=input==null?push:input.SeaPress(false)-input.SeaPress(true);
+                fingerPress[j]=((key&1)==0?tap:-tap)+r*click;
+            }
             var wrist=p[i+2];
             float a,b;
             if(layers!=null){
                 var keys=layers.Board;
                 var device=layers.Mouse;
                 float x=keys.IsEmpty?w*(.5f+.136f*side):keys.Left+keys.Width*(j==0?.30f:.75f);
+                if(UseHandBacks&&!keys.IsEmpty){
+                    // Pair the resting keys around the shoulder line, leaving
+                    // fingertip clearance on the two outside columns.
+                    float center=(p[1].X+p[4].X)*.5f;
+                    float margin=keys.Width*.115f;
+                    x=Math.Max(keys.Left+margin,Math.Min(keys.Right-margin,
+                        center+side*Math.Min(keys.Width*.236f,Math.Abs(p[4].X-p[1].X)*.56f)));
+                }
                 float y=keys.IsEmpty?wrist.Y-h*.052f:keys.Top+keys.Height*.19f;
                 float mx=device.IsEmpty?w*.86f:device.Left+device.Width*.5f;
                 float my=device.IsEmpty?y:device.Top+device.Height*.23f;
                 x+=(mx+Bone[15].X-x)*r;
-                y+=(my+Bone[15].Y-y)*r+h*(.014f*tap+.005f*r*push-.061f*Wave(Math.PI*r));
+                float lift=.061f-.001f*layers.DeskForeshortening;
+                if(UseHandBacks)lift*=.72f;
+                float tapTravel=UseHandBacks?.0055f:.014f;
+                y+=(my+Bone[15].Y-y)*r+h*(tapTravel*tap+.005f*r*push-lift*Wave(Math.PI*r));
                 var target=Bone[0].Unapply(new PointF(x,y));
+                // Solve in the unprojected plane, then map both sleeves onto
+                // their projected endpoints. Ease out the shortening at full reach.
+                if(layers.DeskForeshortening>0&&!keys.IsEmpty){
+                    float span=Len(p[i],p[i+1])+Len(p[i+1],wrist);
+                    float amount=layers.DeskForeshortening*.01f;
+                    float limit=span>.01f?Unit(1-Len(p[i],target)/span):0;
+                    shorten[j]=Math.Min(amount,limit*.96f);
+                    palm=amount*1.35f;
+                    target=Along(p[i],target,1/(1-shorten[j]));
+                }
                 Reach(p[i],p[i+1],wrist,target,side,out a,out b);
                 // Registration defines the contacts. Strength controls secondary
                 // movement without shortening the reach on a rig with props.
@@ -87,6 +165,19 @@ namespace Tuanli {
         }
         internal void Sample(Rig rig,float w,float h,double time,int action,RigLayers layers,Brain input,float crouch=0,float stageHeight=0){
             for(int i=0;i<p.Length;i++)p[i]=rig.At(i,w,h);
+            UseHandBacks=false;Turn=null;DeskBones=null;palm=0;shorten[0]=shorten[1]=0;
+            if(action==3&&layers!=null&&layers.Turnable&&rig.Structure!=2&&(input==null||input.Climb==0)){
+                bool traveling=stageHeight>0&&input!=null;
+                var gait=Gait.For(traveling?input.Nature:Temper.Guest);
+                double turns=traveling?input.WalkPhase:time/gait.Seconds;
+                var steps=traveling?input.Steps:new WalkCycle(turns,-1,gait.Distance,1);
+                double scale=h/(traveling?stageHeight:300);
+                double rise=traveling?-h*crouch:steps.Elevation(12)*scale;
+                var clock=new Motion(turns,steps.BodyTurn,steps.Weight,gait.Distance*scale,rise);
+                if(walker==null)walker=new WhaleWalk();
+                walker.Sample(p,h,rig.Strength*.01f,rig.Structure==1,clock,layers.Directional?w:0);
+                Turn=walker;Desk=false;before=-1;return;
+            }
             Array.Clear(angles,0,angles.Length);
             var hip=new PointF((p[7].X+p[10].X)*.5f,(p[7].Y+p[10].Y)*.5f);
             bool split=layers!=null;
@@ -103,6 +194,8 @@ namespace Tuanli {
             float press=input==null?Smooth((phase-1.34)/.07)*Smooth((1.69-phase)/.10):
                         Math.Max(input.SeaPress(false),input.SeaPress(true));
             Desk=action==4||action==9;
+            const int armSlots=(1<<3)|(1<<5)|(1<<10)|(1<<11);
+            UseHandBacks=Desk&&layers!=null&&layers.DeskHandBacks&&(layers.Masks[0]&armSlots)==armSlots;
             Bone[14]=Bone[15]=BoneTransform.Rotate(PointF.Empty,0);
             if(action==9){
                 Bone[15].X=w*.014f*(input==null?reach*Wave(phase*4):input.DeskMouseX);
@@ -180,26 +273,55 @@ namespace Tuanli {
                     angles[12+j]=-(angles[0]+leg+knee)+foot.Pitch*.011f*k;
                 }
             }
+            if(rig.Structure==2&&action==3){
+                // The four targets live in stage space. Forelegs flex back, hocks forward.
+                float stride=stageHeight>0?Gait.For(input.Nature).Distance*h/stageHeight:h*.22f;
+                if(stageHeight>0)stride/=1-.055f*Math.Abs(input.Steps.BodyTurn);
+                else stride*=k;
+                if(!split)stride*=.63f;
+                for(int j=0;j<4;j++){
+                    int i=1+j*3,n=2+j*2;
+                    var step=cycle.Paw(j);
+                    var target=new PointF(p[i+2].X+stride*step.X,p[i+2].Y-h*(split?.055f:.031f)*k*step.Lift);
+                    Reach(p[i],p[i+1],p[i+2],Bone[0].Unapply(target),j<2?-1:1,out angles[n],out angles[n+1]);
+                    angles[10+j]=-(angles[0]+angles[n]+angles[n+1])+step.Pitch*.008f*k;
+                }
+            }
             // Blend local angles on real event changes. Interpolating final
             // points would shorten bones; scrubbing the editor stays deterministic.
             if(input!=null&&before>=0&&time>=previousTime&&time-previousTime<.34){
-                if(action!=before){Array.Copy(last,start,last.Length);fromX=oldX;fromY=oldY;changed=time;}
+                if(action!=before){fromPalm=lastPalm;Array.Copy(lastShorten,fromShorten,2);Array.Copy(last,start,last.Length);fromX=oldX;fromY=oldY;changed=time;}
                 float f=Smooth((time-changed)/.17);
                 if(f<1){
-                    for(int i=0;i<angles.Length;i++)angles[i]=start[i]+Turn(angles[i]-start[i])*f;
+                    for(int i=0;i<angles.Length;i++)angles[i]=start[i]+WrapAngle(angles[i]-start[i])*f;
+                    palm=fromPalm+(palm-fromPalm)*f;
+                    for(int j=0;j<2;j++)shorten[j]=fromShorten[j]+(shorten[j]-fromShorten[j])*f;
                     dx=fromX+(dx-fromX)*f;dy=fromY+(dy-fromY)*f;
                 }
             }else changed=time-1;
+            lastPalm=palm;Array.Copy(shorten,lastShorten,2);
             previousTime=time;before=input==null?-1:action;oldX=dx;oldY=dy;Array.Copy(angles,last,last.Length);
             Bone[0]=BoneTransform.Rotate(hip,angles[0]);Bone[0].X+=dx;Bone[0].Y+=dy;
             Bone[1]=Bone[0].Child(p[0],angles[1]);
             if(stageHeight>0)Bone[1].X+=.035f*w*input.Steps.HeadTurn*input.Steps.Heading;
             if(action==8)Bone[1].Y+=h*k*bow*(split?.047f:.016f);
+            if(rig.Structure==1)Bone[1]=Bone[0];
             for(int j=0;j<4;j++){
                 int i=1+j*3,n=2+j*2;
                 Bone[n]=Bone[0].Child(p[i],angles[n]);
                 Bone[n+1]=Bone[n].Child(p[i+1],angles[n+1]);
                 Bone[10+j]=Bone[n+1].Child(p[i+2],angles[10+j]);
+            }
+            if(palm>0&&layers!=null&&layers.DeskForeshortening>0)ProjectArms(reach,
+                layers.DeskHandBacks?Unit(palm/(layers.DeskForeshortening*.0135f)):0);
+            if(UseHandBacks)for(int j=0;j<2;j++){
+                int i=3+3*j,fore=3+2*j,side=2*j-1;
+                var wrist=DeskBones==null?Bone[fore].Apply(p[i]):DeskBones[fore].At(p[i]);
+                var elbow=DeskBones==null?Bone[fore].Apply(p[i-1]):DeskBones[fore].At(p[i-1]);
+                float r=j==0?0:reach;
+                float yaw=(float)Math.Atan2(elbow.X-wrist.X,wrist.Y-elbow.Y);
+                float angle=(.19f*yaw+side*.07f)*(1-r)+.06f*r;
+                HandBacks[j]=DeskHandPose.Make(wrist,angle,h,side,r,fingerPress[j]);
             }
         }
     }
